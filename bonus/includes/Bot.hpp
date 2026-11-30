@@ -25,7 +25,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include "../../includes/Client.hpp"
-#define BOT_MASTER_FILE "./bots/master.txt"
+#define BOT_MASTER_FILE "./bots/master.conf"
 
 class	Server;
 

@@ -191,6 +191,8 @@ void Server::monitor_epoll_events()
 				throw std::runtime_error("IRC: epoll_ctl() failed.");
 			this->_restart = false;
 			std::cout << "[SERVER] Restarted successfully!" << std::endl;
+			Bot bot("Miku", "bots/Miku.conf");
+			this->_bots.insert(std::make_pair(str_lower("Miku"), bot));
 			continue ;
 		}
 		ready = epoll_wait(this->_epoll_fd, events, 10, -1);

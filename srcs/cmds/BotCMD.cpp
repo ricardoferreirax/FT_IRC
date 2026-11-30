@@ -60,6 +60,8 @@ int Server::botlist_cmd(Client &client, const std::vector<std::string> &params)
 	{
 		reply += botit->second.getName();
 		botit++;
+		if(botit != this->_bots.end())
+			reply += "\n";
 	}
 	this->send_notice(client, reply);
 	this->send_reply(client, RPL_ENDOFBOTS, "ircserv", "");
