@@ -59,10 +59,9 @@ int Server::botlist_cmd(Client &client, const std::vector<std::string> &params)
 	while (botit != this->_bots.end())
 	{
 		reply += botit->second.getName();
-		reply += '\n';
 		botit++;
 	}
-	reply += ":End of /BOTLIST List \n";
 	this->send_notice(client, reply);
+	this->send_reply(client, RPL_ENDOFBOTS, "ircserv", "");
 	return (0);
 }

@@ -11,76 +11,76 @@
 /* ************************************************************************** */
 
 #ifndef UTILS_HPP
-#define UTILS_HPP
+# define UTILS_HPP
 
-#include "Client.hpp"
-#include <cstddef>
-#include <cstdlib>
-#include <ctime>
-#include <iostream>
-#include <sstream>
-#include <string>
-#include <sys/types.h>
-#include <vector>
-#include <map>
+# include "Client.hpp"
+# include <cstddef>
+# include <cstdlib>
+# include <ctime>
+# include <iostream>
+# include <map>
+# include <sstream>
+# include <string>
+# include <sys/types.h>
+# include <vector>
 
-typedef struct	s_ulimit
+typedef struct s_ulimit
 {
-	size_t	u_limit;
-	size_t	u_count;
-}	t_ulimit;
+	size_t		u_limit;
+	size_t		u_count;
+}				t_ulimit;
 
-typedef struct	s_mode
+typedef struct s_mode
 {
-	std::string	topic;
-	std::string	key;
+	std::string topic;
+	std::string key;
 	t_ulimit	users;
 	bool		invite_only;
 	bool		topic_restricted;
-}	t_cmode;
+}				t_cmode;
 
-typedef struct	s_modecmd
+typedef struct s_modecmd
 {
 	std::string param;
 	bool		needs_param;
 	bool		is_add;
 	char		flag;
-}	t_modecmd;
+}				t_modecmd;
 
-typedef struct	s_banmask
+typedef struct s_banmask
 {
 	std::string nick;
 	std::string user;
 	std::string host;
-	bool 		valid;
-	s_banmask(): nick("*"), user("*"), host("*"), valid(true) {};
-}	t_banmask;
+	bool		valid;
+	s_banmask() : nick("*"), user("*"), host("*"), valid(true){};
+}				t_banmask;
 
-typedef struct	s_whowas
+typedef struct s_whowas
 {
 	std::string nick;
 	std::string user;
 	std::string host;
 	std::string realname;
-}	t_whowas;
+}				t_whowas;
 
-enum	log_type
+enum			log_type
 {
 	TCP_RECEIVE,
 	TCP_SEND,
 	IRC_CMD
 };
 
-int		validate_port(const std::string &port);
-bool	is_valid_nick(const std::string &nick);
-bool	same_nick(const std::string &nick1, const std::string &nick2);
-bool	valid_channel_name(const std::string &name);
-void	parse_params(std::string params, std::vector<std::string> &parsed);
-bool	is_valid_user_mode(const std::string &mode);
-void	parse_msg(const std::string &msg, std::string &cmd, std::vector<std::string> &params);
-void	log_tcp(log_type type, int fd, ssize_t bytes, const std::string &data);
-bool 	match_wildcard(std::string pattern, std::string match, size_t pi = 0, size_t mi = 0);
-bool 	match_ban(Client &client, t_banmask ban);
+int				validate_port(const std::string &port);
+bool			is_valid_nick(const std::string &nick);
+bool			same_nick(const std::string &nick1, const std::string &nick2);
+int				valid_channel_name(const std::string &name);
+void			parse_params(std::string params, std::vector<std::string> &parsed);
+bool			is_valid_user_mode(const std::string &mode);
+void			parse_msg(const std::string &msg, std::string &cmd, std::vector<std::string> &params);
+void			log_tcp(log_type type, int fd, ssize_t bytes, const std::string &data);
+bool			match_wildcard(std::string pattern, std::string match, size_t pi = 0, size_t mi = 0);
+bool			match_ban(Client &client, t_banmask ban);
 
 std::vector<std::string> ft_split(const std::string &s, char delim);
 
@@ -88,8 +88,8 @@ std::string get_error_msg(const std::string &nickname, int error, const std::str
 std::string get_error_param(const std::string &cmd, int error, const std::vector<std::string> &params);
 std::string generateRandomString(int length);
 
-t_banmask	parseBanMask(std::string banmask);
-t_cmode		default_mode(void);
+t_banmask		parseBanMask(std::string banmask);
+t_cmode			default_mode(void);
 std::string str_lower(std::string src);
 
 #endif

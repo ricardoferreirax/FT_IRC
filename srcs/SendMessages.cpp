@@ -58,6 +58,7 @@ void Server::send_reply(Client &client, int reply, const std::string &param, con
 	replies[RPL_WHOREPLY] = "352 " + nick + " " + param + " :" + text;
 	replies[RPL_NAMREPLY] = "353 " + nick + " " + param + " :" + text;
 	replies[RPL_ENDOFNAMES] = "366 " + nick + " " + param + " :End of /NAMES list";
+	replies[RPL_ENDOFBOTS] = "366 " + nick + " " + param + " :End of /BOTLIST list";
 	replies[RPL_ENDOFWHOWAS] = "369 " + nick + " " + param + " :End of /WHOWAS list";
 	replies[RPL_YOUREOPER] = "381 " + nick + " :You are now an IRC operator";
 	replies[RPL_HELPSTART] = "704 " + nick + " " + param + " :" + text;

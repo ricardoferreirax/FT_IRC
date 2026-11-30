@@ -10,21 +10,21 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "../../includes/Server.hpp"
 #include "../../includes/Client.hpp"
+#include "../../includes/Server.hpp"
 #include "../../includes/Utils.hpp"
 
 int Server::join_cmd(Client &client, const std::vector<std::string> &params)
 {
+	size_t	i;
+	int		ret;
+
 	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client *>::iterator 		 it;
-	std::vector<std::string> 				 c_names;
-	std::vector<std::string> 				 keys;
-	std::string 							 chan_name;
-	std::string 							 key;
-	size_t									 i;
-	int										 ret;
-	
+	std::map<int, Client *>::iterator it;
+	std::vector<std::string> c_names;
+	std::vector<std::string> keys;
+	std::string chan_name;
+	std::string key;
 	if (params.empty() || params[0].empty())
 		return (ERR_NEEDMOREPARAMS);
 	c_names = ft_split(params[0], ',');
@@ -34,8 +34,23 @@ int Server::join_cmd(Client &client, const std::vector<std::string> &params)
 	while (i < c_names.size())
 	{
 		chan_name = c_names[i];
-		if (!valid_channel_name(chan_name))
+		ret = valid_channel_name(chan_name);
+		if (ret)
 		{
+			switch (ret)
+			{
+			case -1:
+				this->send_notice(client, "Chan name cannot be empty");
+				break ;
+			case -2:
+				this->send_notice(client, "Chan name must be between 2 and 50 chars");
+				break ;
+			case -3:
+				this->send_notice(client, "Chan must start with # or &");
+				break ;
+			default:
+				this->send_notice(client, "Invalid char " + std::string(1, chan_name[ret]) + " in " + chan_name);
+			}
 			this->send_error(client, ERR_BADCHANMASK, chan_name);
 			i++;
 			continue ;
@@ -91,7 +106,6 @@ int Server::invite_cmd(Client &client, const std::vector<std::string> &params)
 {
 	std::map<int, Client>::iterator clienit;
 	std::map<std::string, Channel>::iterator chanit;
-	
 	if (params.size() < 2 || params[0].empty() || params[1].empty())
 		return (ERR_NEEDMOREPARAMS);
 	clienit = this->reverseClientSearch(params[0]); // find client by nick
@@ -105,7 +119,7 @@ int Server::invite_cmd(Client &client, const std::vector<std::string> &params)
 	if (chanit->second.getClients().count(clienit->first))
 		return (ERR_USERONCHANNEL); // user is already in channel
 	if (chanit->second.getMode().invite_only && !chanit->second.getChannops().count(client.get_client_fd()))
-		return (ERR_CHANOPRIVSNEEDED); // user is not a chanop and channel is invite only
+		return (ERR_CHANOPRIVSNEEDED);          // user is not a chanop and channel is invite only
 	chanit->second.inviteUser(clienit->second); // invite user to channel
 	this->send_cmd(client, clienit->second, "INVITE " + params[0] + " :" + params[1]);
 	this->send_reply(client, RPL_INVITING, params[0] + " " + params[1], "");
@@ -115,9 +129,8 @@ int Server::invite_cmd(Client &client, const std::vector<std::string> &params)
 int Server::topic_cmd(Client &client, const std::vector<std::string> &params)
 {
 	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client *>::iterator 		 it;
-	std::string 							 msg;
-	
+	std::map<int, Client *>::iterator it;
+	std::string msg;
 	if (params.empty() || params[0].empty())
 		return (ERR_NEEDMOREPARAMS);
 	chanit = this->_channels.find(params[0]);
@@ -134,7 +147,7 @@ int Server::topic_cmd(Client &client, const std::vector<std::string> &params)
 		return (0);
 	}
 	if (chanit->second.getMode().topic_restricted && !chanit->second.getChannops().count(client.get_client_fd()))
-		return (ERR_CHANOPRIVSNEEDED); // user is not a chanop and channel is topic restricted
+		return (ERR_CHANOPRIVSNEEDED);                                                                                                                                                // user is not a chanop and channel is topic restricted
 	chanit->second.setMode(chanit->second.getMode().invite_only, chanit->second.getMode().topic_restricted, params[1], chanit->second.getMode().users, chanit->second.getMode().key); // set new topic
 	msg = "TOPIC " + params[0] + " :" + chanit->second.getMode().topic;
 	it = chanit->second.getClients().begin();
@@ -149,15 +162,15 @@ int Server::topic_cmd(Client &client, const std::vector<std::string> &params)
 
 int Server::mode_cmd(Client &client, const std::vector<std::string> &params)
 {
-	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client *>::iterator 		 it;
-	std::vector<t_modecmd> 					 flags;
-	std::string 							 msg;
-	size_t									 i;
-	int										 ret;
-	bool									 res;
-	bool									 newop;
+	size_t	i;
+	int		ret;
+	bool	res;
+	bool	newop;
 
+	std::map<std::string, Channel>::iterator chanit;
+	std::map<int, Client *>::iterator it;
+	std::vector<t_modecmd> flags;
+	std::string msg;
 	if (params.empty() || params[0].empty())
 		return (ERR_NEEDMOREPARAMS);
 	chanit = this->_channels.find(params[0]);
@@ -182,7 +195,7 @@ int Server::mode_cmd(Client &client, const std::vector<std::string> &params)
 	{
 		if (!chanit->second.getChannops().count(client.get_client_fd()))
 			return (ERR_CHANOPRIVSNEEDED); // check again in case mode rmv privileges
-		newop = false; // no new chanop is set
+		newop = false;                     // no new chanop is set
 		if (flags[i].flag == 'o' && !flags[i].is_add && chanit->second.getChannops().size() == 1)
 			newop = true; // -o will rmv the only chanop->set new chanop to first client
 		res = false;
@@ -235,13 +248,13 @@ int Server::mode_cmd(Client &client, const std::vector<std::string> &params)
 
 int Server::part_cmd(Client &client, const std::vector<std::string> &params)
 {
-	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client *>::iterator 		 it;
-	std::vector<std::string> 				 channels;
-	std::string 							 msg;
-	size_t									 i;
-	int										 newchannopFD;
+	size_t	i;
+	int		newchannopFD;
 
+	std::map<std::string, Channel>::iterator chanit;
+	std::map<int, Client *>::iterator it;
+	std::vector<std::string> channels;
+	std::string msg;
 	if (params.empty() || params[0].empty())
 		return (ERR_NEEDMOREPARAMS);
 	channels = ft_split(params[0], ',');
@@ -279,17 +292,17 @@ int Server::part_cmd(Client &client, const std::vector<std::string> &params)
 
 int Server::kick_cmd(Client &client, const std::vector<std::string> &params)
 {
-	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client>::iterator 		 clienit;
-	std::map<int, Client *>::iterator 		 chan_clienit;
-	std::vector<std::string> 				 channels;
-	std::vector<std::string> 				 clients;
-	std::string 							 msg;
-	std::string 							 reason;
-	size_t									 i;
-	size_t									 j;
-	int										 ret;
+	size_t	i;
+	size_t	j;
+	int		ret;
 
+	std::map<std::string, Channel>::iterator chanit;
+	std::map<int, Client>::iterator clienit;
+	std::map<int, Client *>::iterator chan_clienit;
+	std::vector<std::string> channels;
+	std::vector<std::string> clients;
+	std::string msg;
+	std::string reason;
 	if (params.size() < 2 || params[0].empty() || params[1].empty())
 		return (ERR_NEEDMOREPARAMS);
 	channels = ft_split(params[0], ',');
@@ -353,10 +366,10 @@ int Server::kick_cmd(Client &client, const std::vector<std::string> &params)
 
 int Server::names_cmd(Client &client, const std::vector<std::string> &params)
 {
-	std::map<std::string, Channel>::iterator it;
-	std::vector<std::string> 				 channels;
-	size_t 									 i;
+	size_t	i;
 
+	std::map<std::string, Channel>::iterator it;
+	std::vector<std::string> channels;
 	if (params.empty())
 	{
 		if (this->_channels.empty())
@@ -385,4 +398,3 @@ int Server::names_cmd(Client &client, const std::vector<std::string> &params)
 	}
 	return (0);
 }
-

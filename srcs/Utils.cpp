@@ -77,18 +77,20 @@ bool	same_nick(const std::string &nick1, const std::string &nick2)
 	return (true);
 }
 
-bool	valid_channel_name(const std::string &name)
+int	valid_channel_name(const std::string &name)
 {
+	if (name.empty())
+		return -1;
 	if (name.size() < 2 || name.size() > 50)
-		return (false);
+		return (-2);
 	if (name[0] != '#' && name[0] != '&')
-		return (false);
+		return (-3);
 	for (size_t i = 1; i < name.size(); i++)
 	{
 		if (name[i] == ' ' || name[i] == '\t' || name[i] == ',' || name[i] == '\r' || name[i] == '\n')
-			return (false);
+			return (i);
 	}
-	return (true);
+	return (0);
 }
 
 // space separates: cmd from params and params from each other
