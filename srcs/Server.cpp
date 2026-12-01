@@ -42,7 +42,7 @@ Server::Server(const std::string &port, const std::string &pass)
 		this->_date.erase(this->_date.size() - 1);
 	this->_opers["admin"] = "sudo";
 	this->_restart = false;
-	Bot bot("Miku", "bots/Miku.txt");
+	Bot bot("Miku", "bots/Miku.conf");
 	this->_bots.insert(std::make_pair(str_lower("Miku"), bot));
 }
 
