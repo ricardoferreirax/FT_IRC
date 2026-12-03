@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/27 23:14:15 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/10/21 18:04:08 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/03 21:17:50 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -34,11 +34,16 @@ int	main(int ac, char **av)
 	}
 	try
 	{
-		action.sa_handler = handle_signal; // set handler function for sigint
+		action.sa_handler = handle_signal; // set handler function for signal
 		sigemptyset(&action.sa_mask); // empty mask so no signals are blocked during execution
 		action.sa_flags = 0;
-		if (sigaction(SIGINT, &action, NULL) < 0) // set action for sigint to specified handler
+		if (sigaction(SIGINT, &action, NULL) < 0)
 			throw std::runtime_error("IRC: sigaction() failed.");
+		if (sigaction(SIGQUIT, &action, NULL) < 0)
+			throw std::runtime_error("IRC: sigaction() failed.");
+		if (sigaction(SIGTERM, &action, NULL) < 0)
+			throw std::runtime_error("IRC: sigaction() failed.");
+			
 		Server server(av[1], av[2]);
 		server.start_socket();
 		server.monitor_epoll_events();

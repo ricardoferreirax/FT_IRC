@@ -6,21 +6,22 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/05 17:17:06 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/11/25 17:51:39 by pedro            ###   ########.fr       */
+/*   Updated: 2026/12/03 22:03:05 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "../bonus/includes/Bot.hpp"
 #include "../includes/Server.hpp"
 #include "../includes/Utils.hpp"
+#include <cstring>
 
 int Server::handle_socket_data(int fd, int event, e_socket_type type)
 {
+	std::string *recv_buffer;
+	std::string *send_buffer;
 	t_request	*req;
 	Bot			*bot;
 
-	std::string *recv_buffer;
-	std::string *send_buffer;
 	if (type == CLIENT_SOCKET)
 	{
 		if (this->_clients.find(fd) == this->_clients.end())
@@ -48,15 +49,14 @@ int Server::handle_socket_data(int fd, int event, e_socket_type type)
 	return (SOCKET_ERROR);
 }
 
-// recv() - receive data FROM client through client socket
-// recv() - receive response data FROM ollama through bot socket.
-// irc msgs end with \r\n, which separates one complete msg from the next one
+// recv() receive data FROM client through client socket
+// recv() receive response data FROM ollama through bot socket.
 // incomplete msgs remain in client_buffer till more data is received with recv()
 int Server::handle_socket_read(int fd, e_socket_type type, std::string &buffer)
 {
 	ssize_t		bytes;
 	size_t		pos;
-	char		data[1024];
+	char		data[4096];
 	Bot			*bot;
 	t_request	*req;
 
@@ -89,9 +89,11 @@ int Server::handle_socket_read(int fd, e_socket_type type, std::string &buffer)
 	Client &client = this->_clients.find(fd)->second;
 	if (client.get_quit())
 		return (SOCKET_SUCCESS);
-	pos = buffer.find("\r\n");
+	pos = buffer.find("\r\n"); // msgs end \r\n ->separates complete msg from next one
 	while (pos != std::string::npos)
 	{
+		if (pos > 510)
+			return (SOCKET_ERROR);
 		msg = buffer.substr(0, pos);
 		buffer.erase(0, pos + 2);
 		if (!msg.empty())
@@ -106,30 +108,35 @@ int Server::handle_socket_read(int fd, e_socket_type type, std::string &buffer)
 		}
 		pos = buffer.find("\r\n");
 	}
+	if (buffer.size() > 511)
+		return (SOCKET_ERROR);
+	if (buffer.size() == 511 && buffer[510] != '\r')
+		return (SOCKET_ERROR);
 	return (SOCKET_SUCCESS);
 }
 
-// send() - send pending data TO client through client socket
-// send() - send remaining request data TO ollama through bot socket.
+// send() send pending data TO client through client socket
+// send() send remaining request data TO ollama through bot socket.
 int Server::handle_socket_write(int fd, e_socket_type type, std::string &buffer)
 {
-	epoll_event	ev;
-	ssize_t		bytes;
-
 	std::map<int, Client>::iterator it;
-	if (!buffer.empty()) // there is pending data to send
+	epoll_event						ev;
+	ssize_t							bytes;
+
+	std::memset(&ev, 0, sizeof(ev));
+	if (!buffer.empty())
 	{
 		bytes = send(fd, buffer.c_str(), buffer.size(), MSG_NOSIGNAL);
 		if (bytes < 0)
-			return (SOCKET_PENDING); // if send() fails->keep pending data for next event
+			return (SOCKET_PENDING); // keep pending data for next event
 		if (bytes == 0)
-			return (SOCKET_ERROR); // peer closed connection
+			return (SOCKET_ERROR);
 		if (type == CLIENT_SOCKET)
 			log_tcp(TCP_SEND, fd, bytes, buffer.substr(0, bytes));
 		buffer.erase(0, bytes); // rmv only bytes successfully sent
 	}
 	if (!buffer.empty())
-		return (SOCKET_PENDING); // wait for another EPOLLOUT if there is still data to send
+		return (SOCKET_PENDING); // wait another EPOLLOUT if there is still data to send
 	if (type == CLIENT_SOCKET)
 	{
 		it = this->_clients.find(fd);

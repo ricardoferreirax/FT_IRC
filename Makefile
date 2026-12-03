@@ -6,7 +6,7 @@
 #    By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/09/27 23:34:05 by rmedeiro          #+#    #+#              #
-#    Updated: 2026/11/25 18:05:48 by pedro            ###   ########.fr        #
+#    Updated: 2026/12/03 22:03:33 by rmedeiro         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -34,10 +34,9 @@ SRCS = srcs/main.cpp \
 	   srcs/cmds/ServerOp.cpp \
 	   srcs/cmds/Help.cpp \
 	   srcs/cmds/Privmsg.cpp \
-	   srcs/cmds/Quit.cpp \
 	   srcs/cmds/Whos.cpp \
 	   srcs/cmds/Away.cpp \
-	   srcs/cmds/BotCMD.cpp \
+	   srcs/cmds/BotCmd.cpp \
 	   srcs/SendMessages.cpp \
        bonus/srcs/Bot.cpp \
 	   bonus/srcs/BotUtils.cpp

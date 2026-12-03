@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/28 05:42:35 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/11/25 18:05:23 by pedro            ###   ########.fr       */
+/*   Updated: 2026/12/03 21:36:52 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -78,8 +78,9 @@ Bot *Server::findBot(const std::string &nick)
 void Server::close_connections(close_type type, int fd)
 {
 	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client>::iterator clienit;
-	std::map<std::string, Bot>::iterator botit;
+	std::map<int, Client>::iterator 		 clienit;
+	std::map<std::string, Bot>::iterator 	 botit;
+	
 	if (type == CLIENT_DISCONNECT)
 	{
 		clienit = this->_clients.find(fd);
@@ -118,7 +119,7 @@ void Server::close_connections(close_type type, int fd)
 			this->_epoll_fd = -1;
 		}
 		if (type == SERVER_RESTART)
-			std::cout << "[SERVER] Restarted!" << std::endl;
+			std::cout << "[SERVER] Restarting...!" << std::endl;
 		else
 			std::cout << "[SERVER] Closed!" << std::endl;
 	}
@@ -129,6 +130,7 @@ void Server::start_socket()
 	sockaddr_in	server_addr;
 	int			socket_opt;
 
+	std::memset(&server_addr, 0, sizeof(server_addr));
 	this->_listen_fd = socket(AF_INET, SOCK_STREAM, 0);
 	if (this->_listen_fd < 0)
 		throw std::runtime_error("IRC: socket() failed.");
@@ -151,12 +153,11 @@ void Server::start_socket()
 // epoll_wait wait till at least one registered socket have events -> return nb of ready events
 void Server::monitor_epoll_events()
 {
-	epoll_event	event;
-	epoll_event	events[10];
-	int			ready;
-	int			errno;
-
 	std::map<std::string, Bot>::iterator botit;
+	epoll_event							 event;
+	epoll_event							 events[10];
+	int									 ready;
+
 	this->_epoll_fd = epoll_create1(0);
 	if (this->_epoll_fd < 0)
 		throw std::runtime_error("IRC: epoll_create1() failed.");
@@ -179,6 +180,8 @@ void Server::monitor_epoll_events()
 			this->_epoll_fd = epoll_create1(0);
 			if (this->_epoll_fd < 0)
 				throw std::runtime_error("IRC: epoll_create1() failed.");
+			Bot bot("Miku", "bots/Miku.conf");
+			this->_bots.insert(std::make_pair(str_lower("Miku"), bot));
 			botit = this->_bots.begin();
 			while (botit != this->_bots.end())
 			{
@@ -191,8 +194,6 @@ void Server::monitor_epoll_events()
 				throw std::runtime_error("IRC: epoll_ctl() failed.");
 			this->_restart = false;
 			std::cout << "[SERVER] Restarted successfully!" << std::endl;
-			Bot bot("Miku", "bots/Miku.conf");
-			this->_bots.insert(std::make_pair(str_lower("Miku"), bot));
 			continue ;
 		}
 		ready = epoll_wait(this->_epoll_fd, events, 10, -1);
@@ -204,7 +205,7 @@ void Server::monitor_epoll_events()
 				continue ;
 			throw std::runtime_error("IRC: epoll_wait() failed.");
 		}
-		for (int i = 0; i < ready; i++)
+		for (int i = 0; i < ready && alive; i++)
 		{
 			this->handle_epoll_event(events[i].data.fd, events[i].events);
 			if (this->_restart)
@@ -224,17 +225,17 @@ int Server::handle_epoll_event(int fd, int events)
 	if (fd == this->_listen_fd)
 	{
 		if (events & EPOLLIN)
-			this->accept_client(); // socket has pending data->accept new connection and add to epoll
+			this->accept_client();
 		return (SOCKET_SUCCESS);
 	}
 	bot = this->findBot_byRequest(fd);
 	if (bot)
 	{
-		bot->handle_bot_event(*this, fd, events); // handle ollama bot socket events
+		bot->handle_bot_event(*this, fd, events);
 		return (SOCKET_SUCCESS);
 	}
 	if (this->_clients.find(fd) == this->_clients.end())
-		return (SOCKET_ERROR); // ignore sockets dont belong to clients or bot
+		return (SOCKET_ERROR);
 	if (events & (EPOLLERR | EPOLLHUP))
 	{
 		this->close_connections(CLIENT_DISCONNECT, fd); // disconnect clients with epoll error or hangup
@@ -264,8 +265,7 @@ int Server::handle_epoll_event(int fd, int events)
 }
 
 // accept() return a new fd for that client and store its address in client_addr
-// sin_addr stores ipv4 address in network byte order, inet_ntoa() converts this address
-// from binary to readable string
+// sin_addr stores ipv4 address in network byte order, inet_ntoa() converts this address from binary to readable string
 void Server::accept_client()
 {
 	epoll_event	event;
@@ -298,11 +298,11 @@ void Server::accept_client()
 
 void Server::execute_cmd(Client &client, const std::string &cmd, const std::vector<std::string> &params)
 {
-	int	ret;
-
 	typedef int (Server::*Cmd)(Client &, const std::vector<std::string> &);
 	std::map<std::string, Cmd>::iterator it;
-	std::map<std::string, Cmd> cmds;
+	std::map<std::string, Cmd> 			 cmds;
+	int			 						 ret;
+
 	cmds["PASS"] = &Server::pass_cmd;
 	cmds["NICK"] = &Server::nick_cmd;
 	cmds["USER"] = &Server::user_cmd;
@@ -349,9 +349,7 @@ void Server::execute_cmd(Client &client, const std::string &cmd, const std::vect
 	if (!client.get_registered() && client.can_register())
 	{
 		client.set_registered(true);
-		std::cout << "\n\033[1;36m"
-					<< "✓ CLIENT " << client.get_client_fd() << " REGISTERED"
-					<< "\033[0m\n\n";
+		std::cout << "\n\033[1;36m" << "✓ CLIENT " << client.get_client_fd() << " REGISTERED" << "\033[0m\n\n";
 		this->send_reply(client, RPL_WELCOME, "", "Welcome to the Internet Relay Network " + client.get_nick() + "!" + client.get_user() + "@" + client.get_host_ip());
 		this->send_reply(client, RPL_YOURHOST, "", "Your host is " + this->_name + ", running version 1.1");
 		this->send_reply(client, RPL_CREATED, "", "This server was created " + this->_date);
