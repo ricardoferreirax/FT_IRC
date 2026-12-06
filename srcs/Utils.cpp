@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/06 17:01:42 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/11/12 17:28:35 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 16:17:41 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -75,6 +75,29 @@ bool	same_nick(const std::string &nick1, const std::string &nick2)
 			return (false);
 	}
 	return (true);
+}
+
+void	buffer_msg(Client &client, std::string msg, int epoll_fd)
+{
+	epoll_event event;
+	size_t 		pos;
+	int 		fd;
+
+	if (client.get_quit())
+		return ; // dont send msgs to clients that have quit
+	if (msg.size() > 510)
+	{
+		pos = msg.find(" :");
+		if (pos == std::string::npos || pos + 2 > 510)
+			return ;
+		msg.resize(510);
+	}
+	fd = client.get_client_fd();
+	client.get_send_buffer() += msg + "\r\n";
+	event.events = EPOLLIN | EPOLLOUT;
+	event.data.fd = fd;
+	if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, fd, &event) < 0)
+		throw std::runtime_error("IRC: epoll_ctl() failed.");
 }
 
 int	valid_channel_name(const std::string &name)

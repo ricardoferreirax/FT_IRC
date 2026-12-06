@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/27 21:53:54 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/11/12 17:07:07 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 16:37:54 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,15 +16,10 @@
 
 void Server::send_cmd(Client &sender, Client &receiver, const std::string &msg)
 {
-	epoll_event event;
-	int 		fd;
+	std::string message;
 
-	fd = receiver.get_client_fd();
-	receiver.get_send_buffer() += ":" + sender.get_nick() + "!" + sender.get_user() + "@" + sender.get_host_ip() + " " + msg + "\r\n";
-	event.events = EPOLLIN | EPOLLOUT;
-	event.data.fd = fd;
-	if (epoll_ctl(this->_epoll_fd, EPOLL_CTL_MOD, fd, &event) < 0)
-		throw std::runtime_error("IRC: epoll_ctl() failed.");
+	message = ":" + sender.get_nick() + "!" + sender.get_user() + "@" + sender.get_host_ip() + " " + msg;
+	buffer_msg(receiver, message, this->_epoll_fd);
 }
 
 void Server::send_reply(Client &client, int reply, const std::string &param, const std::string &text)
@@ -32,8 +27,6 @@ void Server::send_reply(Client &client, int reply, const std::string &param, con
 	std::map<int, std::string>::iterator it;
 	std::map<int, std::string> 			 replies;
 	std::string 						 nick;
-	epoll_event 						 event;
-	int 							 	 fd;
 
 	nick = client.get_nick();
 	if (nick.empty())
@@ -58,29 +51,23 @@ void Server::send_reply(Client &client, int reply, const std::string &param, con
 	replies[RPL_WHOREPLY] = "352 " + nick + " " + param + " :" + text;
 	replies[RPL_NAMREPLY] = "353 " + nick + " " + param + " :" + text;
 	replies[RPL_ENDOFNAMES] = "366 " + nick + " " + param + " :End of /NAMES list";
-	replies[RPL_ENDOFBOTS] = "366 " + nick + " " + param + " :End of /BOTLIST list";
 	replies[RPL_ENDOFWHOWAS] = "369 " + nick + " " + param + " :End of /WHOWAS list";
 	replies[RPL_YOUREOPER] = "381 " + nick + " :You are now an IRC operator";
+	replies[RPL_ENDOFBOTS] = "666 " + nick + " " + param + " :End of /BOTLIST list";
 	replies[RPL_HELPSTART] = "704 " + nick + " " + param + " :" + text;
 	replies[RPL_HELPTXT] = "705 " + nick + " " + param + " :" + text;
 	replies[RPL_ENDOFHELP] = "706 " + nick + " " + param + " :" + text;
 	it = replies.find(reply);
 	if (it == replies.end())
 		return ;
-	fd = client.get_client_fd();
-	client.get_send_buffer() += ":" + this->_name + " " + it->second + "\r\n";
-	event.events = EPOLLIN | EPOLLOUT;
-	event.data.fd = fd;
-	if (epoll_ctl(this->_epoll_fd, EPOLL_CTL_MOD, fd, &event) < 0)
-		throw std::runtime_error("IRC: epoll_ctl() failed.");
+	buffer_msg(client, ":" + this->_name + " " + it->second, this->_epoll_fd);
 }
 
 void Server::send_error(Client &client, int error, const std::string &param)
 {
-	std::map<int, std::string> errors;
-	std::string 			   nick;
-	epoll_event 			   event;
-	int 					   fd;
+	std::map<int, std::string>::iterator it;
+	std::map<int, std::string> 			 errors;
+	std::string 			   			 nick;
 
 	nick = client.get_nick();
 	if (nick.empty())
@@ -115,48 +102,75 @@ void Server::send_error(Client &client, int error, const std::string &param)
 	errors[ERR_HELPNOTFOUND] = "524 " + nick + " " + param + " :Help topic not found";
 	errors[ERR_PASSREQUIRED] = "601 " + nick + " :Password must be accepted before nickname";
 	errors[ERR_INVALIDUSERMODE] = "604 " + nick + " :Invalid USER mode: only numbers are allowed";
-	if (errors.find(error) == errors.end())
+	it = errors.find(error);
+	if (it == errors.end())
 		return ;
-	fd = client.get_client_fd();
-	client.get_send_buffer() += ":" + this->_name + " " + errors[error] + "\r\n";
-	event.events = EPOLLIN | EPOLLOUT;
-	event.data.fd = fd;
-	if (epoll_ctl(this->_epoll_fd, EPOLL_CTL_MOD, fd, &event) < 0)
-		throw std::runtime_error("IRC: epoll_ctl() failed.");
+	buffer_msg(client, ":" + this->_name + " " + it->second, this->_epoll_fd);
 }
 
 void Server::send_notice(Client &client, const std::string &text)
 {
-	epoll_event event;
 	std::string nick;
-	std::string msg;
-	int		    fd;
+	std::string prefix;
+	std::string content;
+	size_t 		max_size;
 
+	if (client.get_quit())
+		return ;
 	nick = client.get_nick();
 	if (nick.empty())
 		nick = "*";
-	msg = ":" + this->_name + " NOTICE " + nick + " :" + text + "\r\n";
-	fd = client.get_client_fd();
-	client.get_send_buffer() += msg;
-	event.events = EPOLLIN | EPOLLOUT;
-	event.data.fd = fd;
-	if (epoll_ctl(this->_epoll_fd, EPOLL_CTL_MOD, fd, &event) < 0)
-		throw std::runtime_error("IRC: epoll_ctl() failed.");
+	prefix = ":" + this->_name + " NOTICE " + nick + " :";
+	if (prefix.size() >= 510)
+		return ;
+	max_size = 510 - prefix.size();
+	content = text;
+	for (size_t i = 0; i < content.size(); i++)
+	{
+		if (content[i] == '\r' || content[i] == '\n' || content[i] == '\0')
+			content[i] = ' ';
+	}
+	if (content.empty())
+		buffer_msg(client, prefix, this->_epoll_fd);
+	for (size_t i = 0; i < content.size(); i += max_size)
+		buffer_msg(client, prefix + content.substr(i, max_size), this->_epoll_fd);
 }
 
 void Server::send_names(Client &client, Channel &channel, const std::string &chan_name)
 {
 	std::map<int, Client *>::iterator it;
-	std::string 					  names;
+	std::string						  names;
+	std::string						  nick;
+	std::string						  prefix;
+	std::string						  client_nick;
+	size_t 							  max_size;
 
+	client_nick = client.get_nick();
+	if (client_nick.empty())
+		client_nick = "*";
+	prefix = ":" + this->_name + " 353 " + client_nick + " = " + chan_name + " :";
+	if (prefix.size() >= 510)
+		return ;
+	max_size = 510 - prefix.size();
 	it = channel.getClients().begin();
 	while (it != channel.getClients().end())
 	{
+		nick = it->second->get_nick();
+		if (channel.getChannops().find(it->first) != channel.getChannops().end())
+			nick = "@" + nick;
+		if (nick.size() > max_size)
+		{
+			it++;
+			continue ;
+		}
+		if (!names.empty() && names.size() + 1 + nick.size() > max_size)
+		{
+			this->send_reply(client, RPL_NAMREPLY, "= " + chan_name, names);
+			names.clear();
+		}
 		if (!names.empty())
 			names += " ";
-		if (channel.getChannops().find(it->first) != channel.getChannops().end())
-			names += "@";
-		names += it->second->get_nick();
+		names += nick;
 		it++;
 	}
 	this->send_reply(client, RPL_NAMREPLY, "= " + chan_name, names);
@@ -166,21 +180,17 @@ void Server::notify_new_op(Channel &channel, int fd)
 {
 	std::map<int, Client *>::iterator it;
 	std::map<int, Client>::iterator   newop;
-	epoll_event						  event;
 	std::string 					  msg;
 
-	newop = this->_clients.find(fd); // find new chanop in clients
+	newop = this->_clients.find(fd);
 	if (newop == this->_clients.end())
 		return ;
-	msg = ":" + this->_name + " MODE " + channel.getName() + " +o " + newop->second.get_nick() + "\r\n"; // mode msg to notify clients about new chanop
+	msg = ":" + this->_name + " MODE " + channel.getName() + " +o "
+		+ newop->second.get_nick();
 	it = channel.getClients().begin();
 	while (it != channel.getClients().end())
 	{
-		it->second->get_send_buffer() += msg; // send mode msg to all clients in channel
-		event.events = EPOLLIN | EPOLLOUT;
-		event.data.fd = it->first;
-		if (epoll_ctl(this->_epoll_fd, EPOLL_CTL_MOD, it->first, &event) == -1)
-			std::cerr << "IRC: epoll_ctl() failed." << std::endl;
+		buffer_msg(*it->second, msg, this->_epoll_fd);
 		it++;
 	}
 }
@@ -191,21 +201,21 @@ void Server::send_channel_modes(Client &client, Channel &channel)
 	std::string 	   modes;
 	std::string 	   args;
 	
-	modes = "+"; // start with + ->modes are being set
+	modes = "+";
 	if (channel.getMode().invite_only)
-		modes += "i"; // channel is invite only
+		modes += "i";
 	if (channel.getMode().topic_restricted)
-		modes += "t"; // channel is topic restricted
+		modes += "t";
 	if (!channel.getMode().key.empty())
 	{
-		modes += "k"; // channel has a key
+		modes += "k";
 		args += " " + channel.getMode().key;
 	}
 	if (channel.getMode().users.u_limit > 0)
 	{
-		modes += "l"; // channel has a user limit
+		modes += "l";
 		limit << channel.getMode().users.u_limit;
 		args += " " + limit.str();
 	}
-	this->send_reply(client, RPL_CHANNELMODEIS, channel.getName() + " " + modes + args, ""); // send channel modes to client
+	this->send_reply(client, RPL_CHANNELMODEIS, channel.getName() + " " + modes + args, "");
 }
