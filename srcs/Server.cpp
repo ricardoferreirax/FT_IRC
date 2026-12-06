@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/28 05:42:35 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/03 21:36:52 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 20:55:01 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -75,55 +75,116 @@ Bot *Server::findBot(const std::string &nick)
 	return (&botit->second);
 }
 
-void Server::close_connections(close_type type, int fd)
+void Server::notify_quit(Client &client, const std::string &reason)
+{
+	std::map<std::string, Channel>::iterator chanit;
+	std::map<int, Client *>::iterator 		 it;
+	std::set<int> 							 notified;
+	int 									 fd;
+
+	fd = client.get_client_fd();
+	chanit = this->_channels.begin();
+	while (chanit != this->_channels.end())
+	{
+		if (chanit->second.getClients().count(fd))
+		{
+			it = chanit->second.getClients().begin();
+			while (it != chanit->second.getClients().end())
+			{
+				if (it->first != fd && it->second->get_registered() && !it->second->get_quit() && notified.insert(it->first).second)
+					this->send_cmd(client, *it->second, "QUIT :" + reason);
+				it++;
+			}
+		}
+		chanit++;
+	}
+}
+
+void Server::disconnect_client(int fd)
 {
 	std::map<std::string, Channel>::iterator chanit;
 	std::map<int, Client>::iterator 		 clienit;
 	std::map<std::string, Bot>::iterator 	 botit;
-	
+	int 									 ret;
+
+	clienit = this->_clients.find(fd);
+	if (clienit == this->_clients.end())
+		return ;
+	if (clienit->second.get_registered() && !clienit->second.get_quit())
+		this->notify_quit(clienit->second, "Connection closed");
+	botit = this->_bots.begin();
+	while (botit != this->_bots.end())
+	{
+		botit->second.cleanup(CLIENT_DISCONNECTED, fd, NULL);
+		botit++;
+	}
+	chanit = this->_channels.begin();
+	while (chanit != this->_channels.end())
+	{
+		chanit->second.getInvites().erase(fd);
+		if (chanit->second.getClients().count(fd))
+		{
+			ret = chanit->second.leaveChannel(clienit->second);
+			if (ret == -1)
+			{
+				this->_channels.erase(chanit++);
+				continue ;
+			}
+			if (ret > 0)
+				this->notify_new_op(chanit->second, ret);
+		}
+		chanit++;
+	}
+	if (this->_epoll_fd != -1)
+		epoll_ctl(this->_epoll_fd, EPOLL_CTL_DEL, fd, NULL);
+	close(fd);
+	this->_clients.erase(clienit);
+	std::cout << "\n\033[1;31m- Client " << fd << " disconnected\033[0m\n\n";
+}
+
+void Server::close_connections(close_type type, int fd)
+{
+	std::map<int, Client>::iterator 	 clienit;
+	std::map<std::string, Bot>::iterator botit;
+
 	if (type == CLIENT_DISCONNECT)
 	{
-		clienit = this->_clients.find(fd);
-		if (clienit == this->_clients.end())
-			return ;
-		for (botit = this->_bots.begin(); botit != this->_bots.end(); ++botit)
-			botit->second.cleanup(CLIENT_DISCONNECTED, fd, NULL); // ask every bot to drop state for this client
-		for (chanit = this->_channels.begin(); chanit != this->_channels.end(); ++chanit)
-		{
-			if (chanit->second.getClients().count(fd))
-				chanit->second.leaveChannel(clienit->second);
-		}
-		if (this->_epoll_fd != -1)
-			epoll_ctl(this->_epoll_fd, EPOLL_CTL_DEL, fd, NULL);
-		close(fd);
-		this->_clients.erase(clienit);
-		std::cout << "\n\033[1;31m- Client " << fd << " disconnected\033[0m\n\n";
+		this->disconnect_client(fd);
+		return ;
 	}
-	else if (type == SERVER_SHUTDOWN || type == SERVER_RESTART)
+	if (type != SERVER_SHUTDOWN && type != SERVER_RESTART)
+		return ;
+	botit = this->_bots.begin();
+	while (botit != this->_bots.end())
 	{
-		for (botit = this->_bots.begin(); botit != this->_bots.end(); ++botit)
-			botit->second.cleanup(BOT_SHUTDOWN, -1, NULL);
-		this->_bots.clear(); // see bug 2 below — don't erase one-by-one mid-loop
-		this->_channels.clear();
-		for (clienit = this->_clients.begin(); clienit != this->_clients.end(); ++clienit)
-			close(clienit->first);
-		this->_clients.clear();
-		if (this->_listen_fd != -1)
-		{
-			close(this->_listen_fd);
-			this->_listen_fd = -1;
-		}
-		if (this->_epoll_fd != -1)
-		{
-			close(this->_epoll_fd);
-			this->_epoll_fd = -1;
-		}
-		if (type == SERVER_RESTART)
-			std::cout << "[SERVER] Restarting...!" << std::endl;
-		else
-			std::cout << "[SERVER] Closed!" << std::endl;
+		botit->second.cleanup(BOT_SHUTDOWN, -1, NULL);
+		botit++;
 	}
+	this->_bots.clear();
+	this->_channels.clear();
+	clienit = this->_clients.begin();
+	while (clienit != this->_clients.end())
+	{
+		close(clienit->first);
+		clienit++;
+	}
+	this->_clients.clear();
+	if (this->_listen_fd != -1)
+	{
+		close(this->_listen_fd);
+		this->_listen_fd = -1;
+	}
+	if (this->_epoll_fd != -1)
+	{
+		close(this->_epoll_fd);
+		this->_epoll_fd = -1;
+	}
+	if (type == SERVER_RESTART)
+		std::cout << "[SERVER] Restarting...!" << std::endl;
+	else
+		std::cout << "[SERVER] Closed!" << std::endl;
 }
+
 // listen() changes socket into a listening socket ready to accept connections
 void Server::start_socket()
 {

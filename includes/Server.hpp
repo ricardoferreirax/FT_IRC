@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/27 23:58:32 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 20:21:06 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 20:53:30 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -131,6 +131,8 @@ class	Server
 		std::map<std::string, Channel> 	   _channels;
 		std::map<int, Client> 			   _clients;
 
+		void 	disconnect_client(int fd);
+		void 	notify_quit(Client &client, const std::string &reason);
 		void	close_connections(close_type type, int fd);
 		void	accept_client();
 		int 	handle_epoll_event(int fd, int events);
@@ -182,6 +184,7 @@ class	Server
 		std::map<int, Client>::iterator reverseClientSearch(std::string nick);
 		Channel *validate_channel_op(Client &client, const std::string &channel_name);
 		Bot 	*findBot(const std::string &nick);
+		bool 	 help_topics(Client &client, const std::string &cmd);
 
 	public:
 		Server(const std::string &port, const std::string &pass);

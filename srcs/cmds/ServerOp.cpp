@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/09 14:58:44 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 20:29:36 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 20:55:50 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -80,10 +80,8 @@ int Server::kill_cmd(Client &client, const std::vector<std::string> &params)
 
 int Server::quit_cmd(Client &client, const std::vector<std::string> &params)
 {
-	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client>::iterator 		 it;
-	std::string 							 reason;
-	epoll_event 							 event;
+	std::string reason;
+	epoll_event event;
 
 	if (client.get_quit())
 		return (0);
@@ -91,24 +89,7 @@ int Server::quit_cmd(Client &client, const std::vector<std::string> &params)
 		reason = "Client quit";
 	else
 		reason = params[0];
-	it = this->_clients.begin();
-	while (it != this->_clients.end())
-	{
-		if (it->first != client.get_client_fd() && it->second.get_registered() && !it->second.get_quit())
-		{
-			chanit = this->_channels.begin();
-			while (chanit != this->_channels.end())
-			{
-				if (chanit->second.getClients().count(client.get_client_fd()) && chanit->second.getClients().count(it->first))
-				{
-					this->send_cmd(client, it->second, "QUIT :" + reason);
-					break ;
-				}
-				chanit++;
-			}
-		}
-		it++;
-	}
+	this->notify_quit(client, reason);
 	buffer_msg(client, "ERROR :Closing connection: " + client.get_nick() + " (" + reason + ")", this->_epoll_fd);
 	event.events = EPOLLOUT;
 	event.data.fd = client.get_client_fd();
