@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/08 21:09:17 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 17:21:51 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 21:01:51 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -32,17 +32,17 @@ int Server::nick_cmd(Client &client, const std::vector<std::string> &params)
 	std::map<std::string, Channel>::iterator chanit;
 	std::map<int, Client>::iterator 		 it;
 	std::string 							 nick;
-	
+
 	if (!client.get_auth())
 		return (ERR_PASSREQUIRED);
 	if (params.empty() || params[0].empty())
 		return (ERR_NONICKNAMEGIVEN);
 	nick = params[0];
-	if(this->isBotNick(nick))
-		return (ERR_NICKNAMEINUSE);
 	if (!is_valid_nick(nick))
 		return (ERR_ERRONEOUSNICKNAME);
-	if (same_nick(client.get_nick(), nick))
+	if (this->isBotNick(nick))
+		return (ERR_NICKNAMEINUSE);
+	if (client.get_nick() == nick)
 		return (0);
 	for (it = this->_clients.begin(); it != this->_clients.end(); ++it)
 	{
@@ -51,16 +51,16 @@ int Server::nick_cmd(Client &client, const std::vector<std::string> &params)
 	}
 	if (client.get_registered())
 	{
-		this->send_cmd(client, client, "NICK :" + nick); // if client registered->send NICK to client
+		this->send_cmd(client, client, "NICK :" + nick);
 		for (it = this->_clients.begin(); it != this->_clients.end(); ++it)
 		{
-			if (it->first == client.get_client_fd())
-				continue ; // client is same as sender->skip
+			if (it->first == client.get_client_fd() || !it->second.get_registered() || it->second.get_quit())
+				continue ;
 			for (chanit = this->_channels.begin(); chanit != this->_channels.end(); ++chanit)
 			{
 				if (chanit->second.getClients().count(client.get_client_fd()) && chanit->second.getClients().count(it->first))
 				{
-					this->send_cmd(client, it->second, "NICK :" + nick); // clients are in same channel->send NICK to other client
+					this->send_cmd(client, it->second, "NICK :" + nick);
 					break ;
 				}
 			}
@@ -97,7 +97,6 @@ int Server::user_cmd(Client &client, const std::vector<std::string> &params)
 	log_info(client.get_client_fd(), "USER set to: " + username);
 	return (0);
 }
-
 
 int Server::fast_cmd(Client &client, const std::vector<std::string> &params)
 {

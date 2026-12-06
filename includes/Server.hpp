@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/27 23:58:32 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 20:53:30 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 21:52:57 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -72,12 +72,14 @@ enum	e_reply
 	RPL_WHOREPLY = 352,
 	RPL_NAMREPLY = 353,
 	RPL_ENDOFNAMES = 366,
-	RPL_ENDOFBOTS = 367,
+	RPL_BANLIST = 367,
+	RPL_ENDOFBANLIST = 368,
 	RPL_ENDOFWHOWAS = 369,
 	RPL_YOUREOPER = 381,
 	RPL_HELPSTART = 704,
 	RPL_HELPTXT = 705,
 	RPL_ENDOFHELP = 706,
+	RPL_ENDOFBOTS = 708,
 };
 
 enum	e_irc_error
@@ -144,7 +146,9 @@ class	Server
 		void 	send_error(Client &client, int error, const std::string &cmd);
 		void 	send_names(Client &client, Channel &channel, const std::string &chan_name);
 		void 	send_channel_modes(Client &client, Channel &channel);
+		void 	broadcast_mode(Client &client, Channel &channel, t_modecmd flag);
 		void 	notify_new_op(Channel &channel, int fd);
+		void 	send_banlist(Client &client, Channel &channel);
 
 		int 	pass_cmd(Client &client, const std::vector<std::string> &params);
 		int 	nick_cmd(Client &client, const std::vector<std::string> &params);
@@ -185,6 +189,7 @@ class	Server
 		Channel *validate_channel_op(Client &client, const std::string &channel_name);
 		Bot 	*findBot(const std::string &nick);
 		bool 	 help_topics(Client &client, const std::string &cmd);
+		bool 	 execute_mode(Client &client, std::string chan_name, t_modecmd flag);
 
 	public:
 		Server(const std::string &port, const std::string &pass);
@@ -209,6 +214,6 @@ class	Server
 void	handle_signal(int signal);
 void	setup_signals(void);
 
-int		tokenize_mode_flags(const std::string &params, std::vector<t_modecmd> &flags, const std::vector<std::string> cmdargs, size_t arg_idx);
+int 	tokenize_mode_flags(const std::string &params, std::vector<t_modecmd> &flags, const std::vector<std::string> cmdargs, size_t arg_idx, char &invalid_flag);
 
 #endif

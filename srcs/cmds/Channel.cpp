@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/09 14:50:06 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 19:20:34 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 21:48:51 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -169,14 +169,12 @@ int Server::topic_cmd(Client &client, const std::vector<std::string> &params)
 int Server::mode_cmd(Client &client, const std::vector<std::string> &params)
 {
 	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client *>::iterator 		 it;
 	std::vector<t_modecmd> 					 flags;
-	std::string 							 msg;
 	std::string 							 chan_name;
 	size_t 									 i;
 	int 									 ret;
-	bool 									 res;
 	bool 									 newop;
+	char 									 invalid_flag;
 
 	if (params.empty() || params[0].empty())
 		return (ERR_NEEDMOREPARAMS);
@@ -189,13 +187,23 @@ int Server::mode_cmd(Client &client, const std::vector<std::string> &params)
 		this->send_channel_modes(client, chanit->second);
 		return (0);
 	}
+	if (params.size() == 2 && params[1] == "+b")
+	{
+		this->send_banlist(client, chanit->second);
+		return (0);
+	}
 	if (!chanit->second.getChannops().count(client.get_client_fd()))
 		return (ERR_CHANOPRIVSNEEDED);
-	ret = tokenize_mode_flags(params[1], flags, params, 2);
+	ret = tokenize_mode_flags(params[1], flags, params, 2, invalid_flag);
 	if (ret == -1)
-		return (ERR_UNKNOWNMODE);
+	{
+		this->send_error(client, ERR_UNKNOWNMODE, std::string(1, invalid_flag));
+		return (0);
+	}
 	if (ret == -2)
 		return (ERR_NEEDMOREPARAMS);
+	if (ret == -3)
+		log_info(client.get_client_fd(), "Invalid mode syntax");
 	if (ret != 0)
 		return (0);
 	i = 0;
@@ -203,52 +211,18 @@ int Server::mode_cmd(Client &client, const std::vector<std::string> &params)
 	{
 		if (!chanit->second.getChannops().count(client.get_client_fd()))
 			return (ERR_CHANOPRIVSNEEDED);
+		if (!flags[i].param.empty() && !is_valid_mode_param(flags[i].param))
+		{
+			log_info(client.get_client_fd(), "Invalid mode parameter");
+			i++;
+			continue ;
+		}
 		newop = false;
 		if (flags[i].flag == 'o' && !flags[i].is_add && chanit->second.getChannops().size() == 1)
 			newop = true;
-		res = false;
-		switch (flags[i].flag)
+		if (this->execute_mode(client, chan_name, flags[i]))
 		{
-			case 'i':
-				res = this->handle_imode(client, chan_name, flags[i]);
-				break ;
-			case 't':
-				res = this->handle_tmode(client, chan_name, flags[i]);
-				break ;
-			case 'n':
-				res = this->handle_nmode(client, chan_name, flags[i]);
-				break ;
-			case 'k':
-				res = this->handle_kmode(client, chan_name, flags[i]);
-				break ;
-			case 'o':
-				res = this->handle_omode(client, chan_name, flags[i]);
-				break ;
-			case 'l':
-				res = this->handle_lmode(client, chan_name, flags[i]);
-				break ;
-			case 'b':
-				res = this->handle_bmode(client, chan_name, flags[i]);
-				break ;
-			default:
-				break ;
-		}
-		if (res)
-		{
-			msg = "MODE " + chan_name + " ";
-			if (flags[i].is_add)
-				msg += "+";
-			else
-				msg += "-";
-			msg += flags[i].flag;
-			if (!flags[i].param.empty())
-				msg += " " + flags[i].param;
-			it = chanit->second.getClients().begin();
-			while (it != chanit->second.getClients().end())
-			{
-				this->send_cmd(client, *it->second, msg);
-				it++;
-			}
+			this->broadcast_mode(client, chanit->second, flags[i]);
 			if (newop && !chanit->second.getChannops().empty())
 				this->notify_new_op(chanit->second, *chanit->second.getChannops().begin());
 		}

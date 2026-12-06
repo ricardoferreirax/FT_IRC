@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/26 17:31:45 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 20:09:29 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 21:49:38 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -51,7 +51,7 @@ std::map<int, Client>::iterator Server::reverseClientSearch(std::string nick)
 
 // +i/-i, +t/-t, -k and -l dont need param
 // +k need key, +o/-o need nick, +l need limit and +b/-b need banmask
-int	tokenize_mode_flags(const std::string &params, std::vector<t_modecmd> &flags, const std::vector<std::string> cmdargs, size_t arg_idx)
+int	tokenize_mode_flags(const std::string &params, std::vector<t_modecmd> &flags, const std::vector<std::string> cmdargs, size_t arg_idx, char &invalid_flag)
 {
 	std::string arg;
 	size_t 		i;
@@ -60,37 +60,40 @@ int	tokenize_mode_flags(const std::string &params, std::vector<t_modecmd> &flags
 
 	i = 0;
 	is_add = true;
+	invalid_flag = '\0';
 	if (params.empty() || (params[0] != '+' && params[0] != '-'))
-		return (-1);
+		return (-3);
 	while (i < params.size())
 	{
 		arg = "";
 		if (params[i] == '+')
 		{
 			if (i + 1 >= params.size() || params[i + 1] == '+' || params[i + 1] == '-')
-				return (-1);
+				return (-3);
 			is_add = true;
 		}
 		else if (params[i] == '-')
 		{
 			if (i + 1 >= params.size() || params[i + 1] == '+' || params[i + 1] == '-')
-				return (-1);
+				return (-3);
 			is_add = false;
 		}
 		else
 		{
-			if (params[i] != 'i' && params[i] != 't' && params[i] != 'k' && params[i] != 'o' 
-				&& params[i] != 'l' && params[i] != 'b' && params[i] != 'n')
-				return (-1); // invalid mode flag
+			if (params[i] != 'i' && params[i] != 't' && params[i] != 'k' && params[i] != 'o' && params[i] != 'l' && params[i] != 'b' && params[i] != 'n')
+			{
+				invalid_flag = params[i];
+				return (-1);
+			}
 			needs_param = false;
 			if (params[i] == 'o' || (params[i] == 'k' && is_add) || (params[i] == 'l' && is_add))
-				needs_param = true; // need param when adding
-			if (params[i] == 'b' && arg_idx < cmdargs.size())
-				needs_param = true; // need param when adding or removing ban
+				needs_param = true;
+			if (params[i] == 'b')
+				needs_param = true;
 			if (needs_param)
 			{
-				if (arg_idx >= cmdargs.size())
-					return (-2); // no more args to use as param->return error
+				if (arg_idx >= cmdargs.size() || cmdargs[arg_idx].empty())
+					return (-2);
 				else
 					arg = cmdargs[arg_idx]; // otherwise use next arg as param
 				arg_idx++;
@@ -168,38 +171,42 @@ bool Server::handle_tmode(Client &client, std::string chan_name, t_modecmd flag)
 
 bool Server::handle_kmode(Client &client, std::string chan_name, t_modecmd flag)
 {
-	Channel *channel;
+	Channel    *channel;
+	std::string key;
 
 	channel = this->validate_channel_op(client, chan_name);
 	if (!channel)
 		return (false);
-	if (flag.is_add && flag.param.empty())
-	{
-		this->send_error(client, ERR_NEEDMOREPARAMS, "MODE");
-		return (false);
-	}
-	if (flag.is_add && !channel->getMode().key.empty())
-	{
-		log_info(client.get_client_fd(), "Password is already set for channel " + chan_name);
-		this->send_error(client, ERR_KEYSET, chan_name);
-		return (false);
-	}
-	if (!flag.is_add && channel->getMode().key.empty())
-	{
-		log_info(client.get_client_fd(), "Channel " + chan_name + " already has no password");
-		return (false);
-	}
 	if (flag.is_add)
 	{
-		channel->setMode(channel->getMode().invite_only, channel->getMode().topic_restricted, channel->getMode().topic, channel->getMode().users, flag.param);
-		log_info(client.get_client_fd(), "Password set for channel "
-			+ chan_name);
+		if (flag.param.empty())
+		{
+			this->send_error(client, ERR_NEEDMOREPARAMS, "MODE");
+			return (false);
+		}
+		if (flag.param.find(',') != std::string::npos)
+		{
+			log_info(client.get_client_fd(), "Invalid channel key");
+			return (false);
+		}
+		if (!channel->getMode().key.empty())
+		{
+			log_info(client.get_client_fd(), "Channel " + chan_name + " already has a key");
+			this->send_error(client, ERR_KEYSET, chan_name);
+			return (false);
+		}
+		key = flag.param;
 	}
-	else
+	else if (channel->getMode().key.empty())
 	{
-		channel->setMode(channel->getMode().invite_only, channel->getMode().topic_restricted, channel->getMode().topic, channel->getMode().users, "");
-		log_info(client.get_client_fd(), "Password removed from channel " + chan_name);
+		log_info(client.get_client_fd(), "Channel " + chan_name + " does not have a key");
+		return (false);
 	}
+	channel->setMode(channel->getMode().invite_only, channel->getMode().topic_restricted, channel->getMode().topic, channel->getMode().users, key);
+	if (flag.is_add)
+		log_info(client.get_client_fd(), "Channel key set for " + chan_name);
+	else
+		log_info(client.get_client_fd(), "Channel key removed from " + chan_name);
 	return (true);
 }
 
@@ -207,14 +214,15 @@ bool Server::handle_omode(Client &client, std::string chan_name, t_modecmd flag)
 {
 	std::map<int, Client *>::iterator it;
 	std::map<int, Client>::iterator   clienit;
-	Channel 					     *channel;
+	Channel 						 *channel;
 	std::string 					  nick;
+	bool 							  is_op;
 
 	channel = this->validate_channel_op(client, chan_name);
 	if (!channel)
 		return (false);
 	clienit = this->reverseClientSearch(flag.param);
-	if (clienit == this->_clients.end())
+	if (clienit == this->_clients.end() || !clienit->second.get_registered() || clienit->second.get_quit())
 	{
 		this->send_error(client, ERR_NOSUCHNICK, flag.param);
 		return (false);
@@ -225,14 +233,13 @@ bool Server::handle_omode(Client &client, std::string chan_name, t_modecmd flag)
 		this->send_error(client, ERR_USERNOTINCHANNEL, nick + " " + chan_name);
 		return (false);
 	}
-	if (flag.is_add && channel->getChannops().count(clienit->first))
+	is_op = channel->getChannops().count(clienit->first) != 0;
+	if (is_op == flag.is_add)
 	{
-		log_info(client.get_client_fd(), nick + " is already a channel operator in " + chan_name);
-		return (false);
-	}
-	if (!flag.is_add && !channel->getChannops().count(clienit->first))
-	{
-		log_info(client.get_client_fd(), nick + " is already a regular member of " + chan_name);
+		if (flag.is_add)
+			log_info(client.get_client_fd(), nick + " is already a channel operator in " + chan_name);
+		else
+			log_info(client.get_client_fd(), nick + " is already a regular member of " + chan_name);
 		return (false);
 	}
 	if (flag.is_add)
@@ -245,21 +252,29 @@ bool Server::handle_omode(Client &client, std::string chan_name, t_modecmd flag)
 		channel->getChannops().erase(clienit->first);
 		log_info(client.get_client_fd(), "Channel operator privileges removed from " + nick + " in " + chan_name);
 	}
-	if (channel->getChannops().empty() && !channel->getClients().empty())
+	if (channel->getChannops().empty())
 	{
 		it = channel->getClients().begin();
-		if (it->first == clienit->first && channel->getClients().size() > 1)
+		while (it != channel->getClients().end())
+		{
+			if (it->first != clienit->first && it->second->get_registered() && !it->second->get_quit())
+			{
+				channel->getChannops().insert(it->first);
+				break ;
+			}
 			it++;
-		channel->getChannops().insert(it->first);
+		}
+		if (channel->getChannops().empty())
+			channel->getChannops().insert(clienit->first);
 	}
 	return (true);
 }
 
 bool Server::handle_lmode(Client &client, std::string chan_name, t_modecmd flag)
 {
-	Channel  *channel;
-	t_ulimit  users;
-	int 	  limit;
+	Channel *channel;
+	t_ulimit users;
+	int 	 limit;
 
 	channel = this->validate_channel_op(client, chan_name);
 	if (!channel)
@@ -278,22 +293,16 @@ bool Server::handle_lmode(Client &client, std::string chan_name, t_modecmd flag)
 			log_info(client.get_client_fd(), "Invalid user limit: " + flag.param);
 			return (false);
 		}
-		if (users.u_limit == static_cast<size_t>(limit))
-		{
-			log_info(client.get_client_fd(), "Channel " + chan_name + " already has a limit of " + flag.param + " users");
-			return (false);
-		}
-		users.u_limit = static_cast<size_t>(limit);
 	}
-	else
+	if (users.u_limit == static_cast<size_t>(limit))
 	{
-		if (users.u_limit == 0)
-		{
+		if (flag.is_add)
+			log_info(client.get_client_fd(), "Channel " + chan_name + " already has a limit of " + flag.param + " users");
+		else
 			log_info(client.get_client_fd(), "Channel " + chan_name + " already has no user limit");
-			return (false);
-		}
-		users.u_limit = 0;
+		return (false);
 	}
+	users.u_limit = static_cast<size_t>(limit);
 	channel->setMode(channel->getMode().invite_only, channel->getMode().topic_restricted, channel->getMode().topic, users, channel->getMode().key);
 	if (flag.is_add)
 		log_info(client.get_client_fd(), "Channel limit set for " + chan_name + " to " + flag.param + " users");
@@ -314,11 +323,17 @@ bool Server::handle_bmode(Client &client, std::string chan_name, t_modecmd flag)
 	if (flag.is_add)
 	{
 		if (!channel->addBanMask(flag.param))
-			return (false); // if banmask is invalid->return false
+		{
+			log_info(client.get_client_fd(), "Invalid ban mask: " + flag.param);
+			return (false);
+		}
+		log_info(client.get_client_fd(), "Ban mask " + flag.param + " added to " + chan_name);
 	}
 	else
+	{
 		channel->removeBanMask(flag.param);
-	// std::cout << "Channel " << chan_name << " now has " << flag.is_add << " b" << std::endl;
+		log_info(client.get_client_fd(), "Ban mask removal requested for " + flag.param + " in " + chan_name);
+	}
 	return (true);
 }
 
@@ -343,4 +358,27 @@ bool Server::handle_nmode(Client &client, std::string chan_name, t_modecmd flag)
 	else
 		log_info(client.get_client_fd(), "External messages enabled in " + chan_name);
 	return (true);
+}
+
+bool Server::execute_mode(Client &client, std::string chan_name, t_modecmd flag)
+{
+	switch (flag.flag)
+	{
+		case 'i':
+			return (this->handle_imode(client, chan_name, flag));
+		case 't':
+			return (this->handle_tmode(client, chan_name, flag));
+		case 'n':
+			return (this->handle_nmode(client, chan_name, flag));
+		case 'k':
+			return (this->handle_kmode(client, chan_name, flag));
+		case 'o':
+			return (this->handle_omode(client, chan_name, flag));
+		case 'l':
+			return (this->handle_lmode(client, chan_name, flag));
+		case 'b':
+			return (this->handle_bmode(client, chan_name, flag));
+		default:
+			return (false);
+	}
 }

@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/08 16:14:29 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 20:05:47 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 21:17:45 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -67,6 +67,7 @@ enum	log_type
 bool	convertToInt(const std::string &str, int &res);
 int		validate_port(const std::string &port);
 bool	is_valid_nick(const std::string &nick);
+bool 	is_valid_mode_param(const std::string &param);
 bool	same_nick(const std::string &nick1, const std::string &nick2);
 void	buffer_msg(Client &client, std::string msg, int epoll_fd);
 int		valid_channel_name(const std::string &name);

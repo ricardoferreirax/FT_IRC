@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/06 17:01:42 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 20:22:50 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 21:18:55 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -133,6 +133,56 @@ bool	is_valid_nick(const std::string &nick)
 	return (true);
 }
 
+int	valid_channel_name(const std::string &name)
+{
+	size_t i;
+
+	if (name.empty())
+		return (-1);
+	if (name.size() < 2 || name.size() > 50)
+		return (-2);
+	if (name[0] != '#' && name[0] != '&')
+		return (-3);
+	i = 1;
+	while (i < name.size())
+	{
+		if (name[i] == ' ' || name[i] == '\t' || name[i] == ',' || name[i] == '\r' 
+			|| name[i] == '\n' || name[i] == '\0' || name[i] == '\a')
+			return (i);
+		i++;
+	}
+	return (0);
+}
+
+bool	is_valid_mode_param(const std::string &param)
+{
+	size_t i;
+
+	if (param.empty() || param[0] == ':')
+		return (false);
+	i = 0;
+	while (i < param.size())
+	{
+		if (param[i] == ' ' || param[i] == '\t' || param[i] == '\r' || param[i] == '\n' 
+			|| param[i] == '\0')
+			return (false);
+		i++;
+	}
+	return (true);
+}
+
+bool	is_valid_user_mode(const std::string &mode)
+{
+	if (mode.empty())
+		return (false);
+	for (size_t i = 0; i < mode.size(); i++)
+	{
+		if (mode[i] < '0' || mode[i] > '9')
+			return (false);
+	}
+	return (true);
+}
+
 void	buffer_msg(Client &client, std::string msg, int epoll_fd)
 {
 	epoll_event event;
@@ -154,27 +204,6 @@ void	buffer_msg(Client &client, std::string msg, int epoll_fd)
 	event.data.fd = fd;
 	if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, fd, &event) < 0)
 		throw std::runtime_error("IRC: epoll_ctl() failed.");
-}
-
-int	valid_channel_name(const std::string &name)
-{
-	size_t i;
-
-	if (name.empty())
-		return (-1);
-	if (name.size() < 2 || name.size() > 50)
-		return (-2);
-	if (name[0] != '#' && name[0] != '&')
-		return (-3);
-	i = 1;
-	while (i < name.size())
-	{
-		if (name[i] == ' ' || name[i] == '\t' || name[i] == ',' || name[i] == '\r' 
-			|| name[i] == '\n' || name[i] == '\0' || name[i] == '\a')
-			return (i);
-		i++;
-	}
-	return (0);
 }
 
 void	parse_msg(const std::string &msg, std::string &cmd, std::vector<std::string> &params)
@@ -224,18 +253,6 @@ void	parse_msg(const std::string &msg, std::string &cmd, std::vector<std::string
 		params.push_back(remaining.substr(0, space));
 		remaining.erase(0, space + 1);
 	}
-}
-
-bool	is_valid_user_mode(const std::string &mode)
-{
-	if (mode.empty())
-		return (false);
-	for (size_t i = 0; i < mode.size(); i++)
-	{
-		if (mode[i] < '0' || mode[i] > '9')
-			return (false);
-	}
-	return (true);
 }
 
 std::vector<std::string> ft_split(const std::string &s, char delim, bool keep_empty)

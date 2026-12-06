@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/27 21:53:54 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 20:30:30 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 21:50:39 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -52,6 +52,8 @@ void Server::send_reply(Client &client, int reply, const std::string &param, con
 	replies[RPL_WHOREPLY] = "352 " + nick + " " + param + " :" + text;
 	replies[RPL_NAMREPLY] = "353 " + nick + " " + param + " :" + text;
 	replies[RPL_ENDOFNAMES] = "366 " + nick + " " + param + " :End of /NAMES list";
+	replies[RPL_BANLIST] = "367 " + nick + " " + param + " :" + text;
+	replies[RPL_ENDOFBANLIST] = "368 " + nick + " " + param + " :End of /BAN list";
 	replies[RPL_ENDOFWHOWAS] = "369 " + nick + " " + param + " :End of /WHOWAS list";
 	replies[RPL_YOUREOPER] = "381 " + nick + " :You are now an IRC operator";
 	replies[RPL_ENDOFBOTS] = "666 " + nick + " " + param + " :End of /BOTLIST list";
@@ -222,4 +224,44 @@ void Server::send_channel_modes(Client &client, Channel &channel)
 		args += " " + limit.str();
 	}
 	this->send_reply(client, RPL_CHANNELMODEIS, channel.getName() + " " + modes + args, "");
+}
+
+void Server::broadcast_mode(Client &client, Channel &channel, t_modecmd flag)
+{
+	std::map<int, Client *>::iterator it;
+	std::string 					  msg;
+
+	msg = "MODE " + channel.getName() + " ";
+	if (flag.is_add)
+		msg += "+";
+	else
+		msg += "-";
+	msg += flag.flag;
+	if (!flag.param.empty())
+		msg += " " + flag.param;
+	it = channel.getClients().begin();
+	while (it != channel.getClients().end())
+	{
+		this->send_cmd(client, *it->second, msg);
+		it++;
+	}
+}
+
+void Server::send_banlist(Client &client, Channel &channel)
+{
+	std::vector<t_banmask> bans;
+	std::string 		   mask;
+	std::string 		   chan_name;
+	size_t 				   i;
+
+	bans = channel.getBanmask();
+	chan_name = channel.getName();
+	i = 0;
+	while (i < bans.size())
+	{
+		mask = bans[i].nick + "!" + bans[i].user + "@" + bans[i].host;
+		this->send_reply(client, RPL_BANLIST, chan_name, mask);
+		i++;
+	}
+	this->send_reply(client, RPL_ENDOFBANLIST, chan_name, "");
 }
