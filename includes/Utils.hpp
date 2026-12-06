@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/08 16:14:29 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 19:08:45 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 20:05:47 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -64,6 +64,7 @@ enum	log_type
 	IRC_CMD
 };
 
+bool	convertToInt(const std::string &str, int &res);
 int		validate_port(const std::string &port);
 bool	is_valid_nick(const std::string &nick);
 bool	same_nick(const std::string &nick1, const std::string &nick2);

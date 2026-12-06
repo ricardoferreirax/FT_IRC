@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/26 17:31:45 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 19:24:31 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 20:09:29 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -127,12 +127,19 @@ bool Server::handle_imode(Client &client, std::string chan_name, t_modecmd flag)
 	channel = this->validate_channel_op(client, chan_name);
 	if (!channel)
 		return (false);
+	if (channel->getMode().invite_only == flag.is_add)
+	{
+		if (flag.is_add)
+			log_info(client.get_client_fd(), "Channel " + chan_name + " is already invite-only");
+		else
+			log_info(client.get_client_fd(), "Channel " + chan_name + " is already open to everyone");
+		return (false);
+	}
 	channel->setMode(flag.is_add, channel->getMode().topic_restricted, channel->getMode().topic, channel->getMode().users, channel->getMode().key);
 	if (flag.is_add)
-		this->send_notice(client, "Channel " + chan_name + " is now invite-only");
+		log_info(client.get_client_fd(), "Channel " + chan_name + " is now invite-only");
 	else
-		this->send_notice(client, "Channel " + chan_name + " is no longer invite-only");
-	// std::cout << "Channel " << chan_name << " now has " << flag.is_add << " i" << std::endl;
+		log_info(client.get_client_fd(), "Channel " + chan_name + " is no longer invite-only");
 	return (true);
 }
 
@@ -143,12 +150,19 @@ bool Server::handle_tmode(Client &client, std::string chan_name, t_modecmd flag)
 	channel = this->validate_channel_op(client, chan_name);
 	if (!channel)
 		return (false);
+	if (channel->getMode().topic_restricted == flag.is_add)
+	{
+		if (flag.is_add)
+			log_info(client.get_client_fd(), "Topic restriction is already enabled in " + chan_name);
+		else
+			log_info(client.get_client_fd(), "Topic restriction is already disabled in " + chan_name);
+		return (false);
+	}
 	channel->setMode(channel->getMode().invite_only, flag.is_add, channel->getMode().topic, channel->getMode().users, channel->getMode().key);
 	if (flag.is_add)
-		this->send_notice(client, "Only channel operators can change the topic in " + chan_name);
+		log_info(client.get_client_fd(), "Only channel operators can change the topic in " + chan_name);
 	else
-		this->send_notice(client, "All channel members can change the topic in " + chan_name);
-	// std::cout << "Channel " << chan_name << " now has " << flag.is_add << " t" << std::endl;
+		log_info(client.get_client_fd(), "All channel members can change the topic in " + chan_name);
 	return (true);
 }
 
@@ -166,20 +180,26 @@ bool Server::handle_kmode(Client &client, std::string chan_name, t_modecmd flag)
 	}
 	if (flag.is_add && !channel->getMode().key.empty())
 	{
+		log_info(client.get_client_fd(), "Password is already set for channel " + chan_name);
 		this->send_error(client, ERR_KEYSET, chan_name);
+		return (false);
+	}
+	if (!flag.is_add && channel->getMode().key.empty())
+	{
+		log_info(client.get_client_fd(), "Channel " + chan_name + " already has no password");
 		return (false);
 	}
 	if (flag.is_add)
 	{
 		channel->setMode(channel->getMode().invite_only, channel->getMode().topic_restricted, channel->getMode().topic, channel->getMode().users, flag.param);
-		this->send_notice(client, "Password set for channel " + chan_name + " (Pass: " + flag.param + ")");
+		log_info(client.get_client_fd(), "Password set for channel "
+			+ chan_name);
 	}
 	else
 	{
 		channel->setMode(channel->getMode().invite_only, channel->getMode().topic_restricted, channel->getMode().topic, channel->getMode().users, "");
-		this->send_notice(client, "Password removed from channel " + chan_name);
+		log_info(client.get_client_fd(), "Password removed from channel " + chan_name);
 	}
-	// std::cout << "Channel " << chan_name << " now has " << flag.is_add << " k" << std::endl;
 	return (true);
 }
 
@@ -187,7 +207,8 @@ bool Server::handle_omode(Client &client, std::string chan_name, t_modecmd flag)
 {
 	std::map<int, Client *>::iterator it;
 	std::map<int, Client>::iterator   clienit;
-	Channel	*channel;
+	Channel 					     *channel;
+	std::string 					  nick;
 
 	channel = this->validate_channel_op(client, chan_name);
 	if (!channel)
@@ -198,66 +219,86 @@ bool Server::handle_omode(Client &client, std::string chan_name, t_modecmd flag)
 		this->send_error(client, ERR_NOSUCHNICK, flag.param);
 		return (false);
 	}
+	nick = clienit->second.get_nick();
 	if (!channel->getClients().count(clienit->first))
 	{
-		this->send_error(client, ERR_USERNOTINCHANNEL, flag.param + " " + chan_name);
+		this->send_error(client, ERR_USERNOTINCHANNEL, nick + " " + chan_name);
 		return (false);
 	}
 	if (flag.is_add && channel->getChannops().count(clienit->first))
 	{
-		this->send_notice(client, "You are already a channel operator in " + chan_name);
+		log_info(client.get_client_fd(), nick + " is already a channel operator in " + chan_name);
 		return (false);
 	}
 	if (!flag.is_add && !channel->getChannops().count(clienit->first))
 	{
-		this->send_notice(client, "You are not a channel operator in " + chan_name);
+		log_info(client.get_client_fd(), nick + " is already a regular member of " + chan_name);
 		return (false);
 	}
 	if (flag.is_add)
 	{
 		channel->getChannops().insert(clienit->first);
-		this->send_notice(client, "Channel operator privileges granted to " + flag.param + " in " + chan_name);
+		log_info(client.get_client_fd(), "Channel operator privileges granted to " + nick + " in " + chan_name);
 	}
 	else
 	{
-		channel->getChannops().erase(clienit->first); // rmv user as chanop
-		this->send_notice(client, "Channel operator privileges removed from " + flag.param + " in " + chan_name);
+		channel->getChannops().erase(clienit->first);
+		log_info(client.get_client_fd(), "Channel operator privileges removed from " + nick + " in " + chan_name);
 	}
-	if (channel->getChannops().empty() && !channel->getClients().empty()) // no op left->promote another client
+	if (channel->getChannops().empty() && !channel->getClients().empty())
 	{
 		it = channel->getClients().begin();
-		if (it->first == clienit->first && channel->getClients().size() > 1) // client removed is first in list
-			it++; // to avoid promoting removed op->move to next client
-		channel->getChannops().insert(it->first); // set client as new chanop
+		if (it->first == clienit->first && channel->getClients().size() > 1)
+			it++;
+		channel->getChannops().insert(it->first);
 	}
-	// std::cout << "Channel " << chan_name << " now has " << flag.is_add << " o for " << flag.param << std::endl;
 	return (true);
 }
 
 bool Server::handle_lmode(Client &client, std::string chan_name, t_modecmd flag)
 {
-	Channel *channel;
-	t_ulimit users;
+	Channel  *channel;
+	t_ulimit  users;
+	int 	  limit;
 
 	channel = this->validate_channel_op(client, chan_name);
 	if (!channel)
 		return (false);
 	users = channel->getMode().users;
-	if (!flag.param.empty() && std::atoi(flag.param.c_str()) <= 0)
-	{
-		this->send_notice(client, "Invalid user limit for channel " + chan_name + " (Limit must be greater than 0)");
-		return (false);
-	}
+	limit = 0;
 	if (flag.is_add)
-		users.u_limit = std::atoi(flag.param.c_str());
+	{
+		if (flag.param.empty())
+		{
+			this->send_error(client, ERR_NEEDMOREPARAMS, "MODE");
+			return (false);
+		}
+		if (!convertToInt(flag.param, limit) || limit == 0)
+		{
+			log_info(client.get_client_fd(), "Invalid user limit: " + flag.param);
+			return (false);
+		}
+		if (users.u_limit == static_cast<size_t>(limit))
+		{
+			log_info(client.get_client_fd(), "Channel " + chan_name + " already has a limit of " + flag.param + " users");
+			return (false);
+		}
+		users.u_limit = static_cast<size_t>(limit);
+	}
 	else
+	{
+		if (users.u_limit == 0)
+		{
+			log_info(client.get_client_fd(), "Channel " + chan_name + " already has no user limit");
+			return (false);
+		}
 		users.u_limit = 0;
+	}
 	channel->setMode(channel->getMode().invite_only, channel->getMode().topic_restricted, channel->getMode().topic, users, channel->getMode().key);
 	if (flag.is_add)
-		this->send_notice(client, "Channel limit set for " + chan_name + " to " + flag.param + " users");
+		log_info(client.get_client_fd(), "Channel limit set for " + chan_name + " to " + flag.param + " users");
 	else
-		this->send_notice(client, "Channel limit removed for " + chan_name);
-	// std::cout << "Channel " << chan_name << " now has " << flag.is_add << " l" << std::endl;
+		log_info(client.get_client_fd(), "Channel limit removed for " + chan_name);
 	return (true);
 }
 
@@ -289,11 +330,17 @@ bool Server::handle_nmode(Client &client, std::string chan_name, t_modecmd flag)
 	if (!channel)
 		return (false);
 	if (channel->getMode().no_external_msgs == flag.is_add)
+	{
+		if (flag.is_add)
+			log_info(client.get_client_fd(), "External messages are already disabled in " + chan_name);
+		else
+			log_info(client.get_client_fd(), "External messages are already enabled in " + chan_name);
 		return (false);
+	}
 	channel->setNoExternalMsgs(flag.is_add);
 	if (flag.is_add)
-		log_info(client.get_client_fd(), "External messages disabled in " + channel->getName());
+		log_info(client.get_client_fd(), "External messages disabled in " + chan_name);
 	else
-		log_info(client.get_client_fd(), "External messages enabled in " + channel->getName());
+		log_info(client.get_client_fd(), "External messages enabled in " + chan_name);
 	return (true);
 }

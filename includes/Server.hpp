@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/27 23:58:32 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 18:21:37 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 20:09:59 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -22,6 +22,7 @@
 #include <string>
 #include <sys/epoll.h>
 #include <vector>
+#include <climits>
 
 extern volatile sig_atomic_t	alive;
 

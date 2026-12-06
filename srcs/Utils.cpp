@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/06 17:01:42 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 19:09:38 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 20:05:34 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -25,6 +25,30 @@ t_cmode	default_mode(void)
 	def.users.u_limit = 0;
 	def.key = "";
 	return (def);
+}
+
+bool	convertToInt(const std::string &str, int &res)
+{
+	size_t i;
+	int    digit;
+	int    value;
+
+	if (str.empty())
+		return (false);
+	i = 0;
+	value = 0;
+	while (i < str.size())
+	{
+		if (str[i] < '0' || str[i] > '9')
+			return (false);
+		digit = str[i] - '0';
+		if (value > (INT_MAX - digit) / 10)
+			return (false);
+		value = value * 10 + digit;
+		i++;
+	}
+	res = value;
+	return (true);
 }
 
 int	validate_port(const std::string &port)
@@ -254,16 +278,15 @@ bool match_ban(Client &client, t_banmask ban)
 
 t_banmask	parseBanMask(std::string banmask)
 {
-	// Pedro's Anti-Cheat ban 😆
-	t_banmask	PAC_ban;
-
 	std::string::size_type exclamationPoint;
 	std::string::size_type arrobaPos;
 	std::string 		   remainer;
 	std::string 		   nick;
 	std::string 		   user;
 	std::string 		   host;
-	
+	t_banmask 			   PAC_ban;
+
+	PAC_ban.valid = false;
 	nick = "*";
 	user = "*";
 	host = "*";
@@ -273,23 +296,14 @@ t_banmask	parseBanMask(std::string banmask)
 		nick = banmask.substr(0, exclamationPoint);
 		remainer = banmask.substr(exclamationPoint + 1);
 		if (nick.empty())
-		{
-			PAC_ban.valid = false;
 			return (PAC_ban);
-		}
 		arrobaPos = remainer.find("@");
 		if (arrobaPos == remainer.npos)
-		{
-			PAC_ban.valid = false;
 			return (PAC_ban);
-		}
 		user = remainer.substr(0, arrobaPos);
 		host = remainer.substr(arrobaPos + 1);
 		if (user.empty() || host.empty())
-		{
-			PAC_ban.valid = false;
 			return (PAC_ban);
-		}
 	}
 	else
 	{
@@ -299,24 +313,18 @@ t_banmask	parseBanMask(std::string banmask)
 			user = banmask.substr(0, arrobaPos);
 			host = banmask.substr(arrobaPos + 1);
 			if (user.empty() || host.empty())
-			{
-				PAC_ban.valid = false;
 				return (PAC_ban);
-			}
 		}
 		else
 		{
-			if(banmask.empty())
-			{
-				PAC_ban.valid = false;
+			if (banmask.empty())
 				return (PAC_ban);
-			}
-			host = banmask;
+			nick = banmask;
 		}
 	}
-	PAC_ban.nick = nick;
-	PAC_ban.user = user;
-	PAC_ban.host = host;
+	PAC_ban.nick = irc_lower(nick);
+	PAC_ban.user = irc_lower(user);
+	PAC_ban.host = irc_lower(host);
 	PAC_ban.valid = true;
 	return (PAC_ban);
 }

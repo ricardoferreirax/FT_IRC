@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/08 21:20:32 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 19:22:58 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 19:53:22 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -80,6 +80,7 @@ int Server::privmsg_cmd(Client &client, const std::vector<std::string> &params)
 		}
 		if (chanit->second.PAC_check(client))
 		{
+			log_info(client.get_client_fd(), client.get_nick() + " is banned from channel " + chanit->second.getName());
 			this->send_error(client, ERR_CANNOTSENDTOCHAN, chanit->second.getName());
 			continue ;
 		}
