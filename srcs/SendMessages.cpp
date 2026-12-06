@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/27 21:53:54 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 18:38:09 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 20:30:30 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -41,6 +41,7 @@ void Server::send_reply(Client &client, int reply, const std::string &param, con
 	replies[RPL_ENDOFWHO] = "315 " + nick + " " + param + " :End of /WHO list";
 	replies[RPL_WHOISUSER] = "311 " + nick + " " + param + " " + text;
 	replies[RPL_WHOISSERVER] = "312 " + nick + " " + param + " " + text;
+	replies[RPL_WHOISOPERATOR] = "313 " + nick + " " + param + " :is an IRC operator";
 	replies[RPL_WHOWASUSER] = "314 " + nick + " " + param + " " + text;
 	replies[RPL_ENDOFWHOIS] = "318 " + nick + " " + param + " :End of /WHOIS list";
 	replies[RPL_WHOISCHANNELS] = "319 " + nick + " " + param + " :" + text;
@@ -97,6 +98,7 @@ void Server::send_error(Client &client, int error, const std::string &param)
 	errors[ERR_BANNEDFROMCHAN] = "474 " + nick + " " + param + " :Cannot join channel (+b)";
 	errors[ERR_BADCHANNELKEY] = "475 " + nick + " " + param + " :Cannot join channel (+k)";
 	errors[ERR_BADCHANMASK] = "476 " + nick + " " + param + " :Bad Channel Mask";
+	errors[ERR_NOPRIVILEGES] = "481 " + nick + " :Permission Denied- You're not an IRC operator";
 	errors[ERR_CHANOPRIVSNEEDED] = "482 " + nick + " " + param + " :You're not channel operator";
 	errors[ERR_NOOPERHOST] = "491 " + nick + " :No O-lines for your host";
 	errors[ERR_HELPNOTFOUND] = "524 " + nick + " " + param + " :Help topic not found";

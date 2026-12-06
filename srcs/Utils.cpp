@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/06 17:01:42 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 20:05:34 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 20:22:50 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -399,21 +399,23 @@ void	log_info(int fd, const std::string &msg)
 	std::cout << "\033[1;33m[Server -> Client " << fd << "]  Info\033[0m   >>   " << msg << std::endl;
 }
 
-bool match_wildcard(std::string pattern, std::string match, size_t pi, size_t mi)
+bool	match_wildcard(std::string pattern, std::string match, size_t pi, size_t mi)
 {
-	if(pattern[pi] == '\0')
-		return match[mi] == '\0';
-	if(pattern[pi] == '*')
+	pattern = irc_lower(pattern);
+	match = irc_lower(match);
+	if (pi == pattern.size())
+		return (mi == match.size());
+	if (pattern[pi] == '*')
 	{
-		if(match_wildcard(pattern , match, pi + 1, mi))
+		if (match_wildcard(pattern, match, pi + 1, mi))
 			return (true);
-		if(match[mi] != '\0' && match_wildcard(pattern, match, pi, mi + 1))
+		if (mi < match.size() && match_wildcard(pattern, match, pi, mi + 1))
 			return (true);
 		return (false);
 	}
-	if(match[mi] == '\0')
+	if (mi == match.size())
 		return (false);
-	if(match[mi] == pattern[pi])
-		return(match_wildcard(pattern,  match, pi + 1, mi + 1));
-	return false;
+	if (pattern[pi] == '?' || match[mi] == pattern[pi])
+		return (match_wildcard(pattern, match, pi + 1, mi + 1));
+	return (false);
 }
