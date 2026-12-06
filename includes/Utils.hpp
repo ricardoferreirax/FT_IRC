@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/08 16:14:29 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 18:14:20 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 19:08:45 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -77,7 +77,7 @@ void	log_info(int fd, const std::string &msg);
 bool	match_wildcard(std::string pattern, std::string match, size_t pi = 0, size_t mi = 0);
 bool	match_ban(Client &client, t_banmask ban);
 
-std::vector<std::string> ft_split(const std::string &s, char delim);
+std::vector<std::string> ft_split(const std::string &s, char delim, bool keep_empty = false);
 
 std::string 	get_error_msg(const std::string &nickname, int error, const std::string &param, const std::string &server_name);
 std::string 	get_error_param(const std::string &cmd, int error, const std::vector<std::string> &params);
@@ -86,5 +86,6 @@ std::string 	generateRandomString(int length);
 t_banmask		parseBanMask(std::string banmask);
 t_cmode			default_mode(void);
 std::string 	str_lower(std::string src);
+std::string 	irc_lower(std::string src);
 
 #endif

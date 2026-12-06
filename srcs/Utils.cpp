@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/06 17:01:42 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 18:36:46 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 19:09:38 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -44,36 +44,67 @@ int	validate_port(const std::string &port)
 	return (value);
 }
 
+std::string str_lower(std::string src)
+{
+	std::string lower(src);
+	size_t i = 0;
+	while(i < src.size())
+	{
+		lower[i] = std::tolower(src[i]);
+		i++;
+	}
+	return lower;
+}
+
+std::string irc_lower(std::string src)
+{
+	size_t i;
+
+	i = 0;
+	while (i < src.size())
+	{
+		if (src[i] >= 'A' && src[i] <= 'Z')
+			src[i] = src[i] + ('a' - 'A');
+		else if (src[i] == '[')
+			src[i] = '{';
+		else if (src[i] == ']')
+			src[i] = '}';
+		else if (src[i] == '\\')
+			src[i] = '|';
+		i++;
+	}
+	return (src);
+}
+
+bool	same_nick(const std::string &nick1, const std::string &nick2)
+{
+	return (irc_lower(nick1) == irc_lower(nick2));
+}
+
 static bool	is_nick_special(char c)
 {
-	if (c == '[' || c == ']' || c == '\\' || c == '`' || c == '_' || c == '^'
-		|| c == '{' || c == '|' || c == '}' || c == '-')
+	if (c == '[' || c == ']' || c == '\\' || c == '`' || c == '_' 
+		|| c == '^' || c == '{' || c == '|' || c == '}')
 		return (true);
 	return (false);
 }
 
 bool	is_valid_nick(const std::string &nick)
 {
+	size_t i;
+
 	if (nick.empty() || nick.size() > 9)
 		return (false);
-	if (!std::isalpha(nick[0]) && !is_nick_special(nick[0]))
+	if (!std::isalpha(static_cast<unsigned char>(nick[0]))
+		&& !is_nick_special(nick[0]))
 		return (false);
-	for (size_t i = 1; i < nick.size(); i++)
+	i = 1;
+	while (i < nick.size())
 	{
-		if (!std::isalnum(nick[i]) && !is_nick_special(nick[i]))
+		if (!std::isalnum(static_cast<unsigned char>(nick[i]))
+			&& !is_nick_special(nick[i]) && nick[i] != '-')
 			return (false);
-	}
-	return (true);
-}
-
-bool	same_nick(const std::string &nick1, const std::string &nick2)
-{
-	if (nick1.size() != nick2.size()) // nicks with different sizes are not equal
-		return (false);
-	for (size_t i = 0; i < nick1.size(); i++)
-	{
-		if (std::tolower(nick1[i]) != std::tolower(nick2[i])) // compare nicks ignoring case
-			return (false);
+		i++;
 	}
 	return (true);
 }
@@ -103,58 +134,71 @@ void	buffer_msg(Client &client, std::string msg, int epoll_fd)
 
 int	valid_channel_name(const std::string &name)
 {
+	size_t i;
+
 	if (name.empty())
-		return -1;
+		return (-1);
 	if (name.size() < 2 || name.size() > 50)
 		return (-2);
 	if (name[0] != '#' && name[0] != '&')
 		return (-3);
-	for (size_t i = 1; i < name.size(); i++)
+	i = 1;
+	while (i < name.size())
 	{
-		if (name[i] == ' ' || name[i] == '\t' || name[i] == ',' || name[i] == '\r' || name[i] == '\n')
+		if (name[i] == ' ' || name[i] == '\t' || name[i] == ',' || name[i] == '\r' 
+			|| name[i] == '\n' || name[i] == '\0' || name[i] == '\a')
 			return (i);
+		i++;
 	}
 	return (0);
 }
 
-// space separates: cmd from params and params from each other
 void	parse_msg(const std::string &msg, std::string &cmd, std::vector<std::string> &params)
 {
-	size_t	space;
-
-	std::string	remaining;
 	std::string trailing;
-	
-	params.clear(); // clear previous params
+	std::string remaining;
+	size_t 		space;
+	size_t 		i;
+
+	params.clear();
+	cmd.clear();
+	if (msg.empty())
+		return ;
+	if (msg.find('\0') != std::string::npos || msg.find('\r') != std::string::npos || msg.find('\n') != std::string::npos)
+		return ;
 	space = msg.find(' ');
 	cmd = msg.substr(0, space);
-	for (size_t i = 0; i < cmd.size(); i++)
-        cmd[i] = std::toupper(cmd[i]);
-	if (space == std::string::npos) // no space -> no params
+	i = 0;
+	while (i < cmd.size())
+	{
+		cmd[i] = std::toupper(static_cast<unsigned char>(cmd[i]));
+		i++;
+	}
+	if (space == std::string::npos)
 		return ;
-	remaining = msg.substr(space + 1); // everything after cmd is params
+	remaining = msg.substr(space + 1);
 	while (!remaining.empty())
 	{
 		while (!remaining.empty() && remaining[0] == ' ')
-			remaining.erase(0, 1); // rmv spaces before next param
+			remaining.erase(0, 1);
 		if (remaining.empty())
 			break ;
 		if (remaining[0] == ':' || params.size() == 14)
 		{
-			trailing = remaining; // after ':' is single param 
-			if (trailing[0] == ':') 
+			trailing = remaining;
+			if (trailing[0] == ':')
 				trailing.erase(0, 1);
-			params.push_back(trailing); // add this single param
+			params.push_back(trailing);
 			break ;
 		}
 		space = remaining.find(' ');
-		if (space == std::string::npos) // no space -> last param
+		if (space == std::string::npos)
 		{
-			params.push_back(remaining); // add last param
+			params.push_back(remaining);
 			break ;
 		}
-		params.push_back(remaining.substr(0, space)); // with space -> add param
-		remaining.erase(0, space + 1); // rmv it so loop can parse next one
+		params.push_back(remaining.substr(0, space));
+		remaining.erase(0, space + 1);
 	}
 }
 
@@ -170,18 +214,20 @@ bool	is_valid_user_mode(const std::string &mode)
 	return (true);
 }
 
-std::vector<std::string> ft_split(const std::string &s, char delim)
+std::vector<std::string> ft_split(const std::string &s, char delim, bool keep_empty)
 {
 	std::vector<std::string> result;
-	std::stringstream ss(s);
-	std::string item;
-	
+	std::stringstream 		 ss(s);
+	std::string 			 item;
+
 	while (getline(ss, item, delim))
 	{
-		if (item.empty())
+		if (item.empty() && !keep_empty)
 			continue ;
 		result.push_back(item);
 	}
+	if (keep_empty && !s.empty() && s[s.size() - 1] == delim)
+		result.push_back("");
 	return (result);
 }
 
@@ -362,16 +408,4 @@ bool match_wildcard(std::string pattern, std::string match, size_t pi, size_t mi
 	if(match[mi] == pattern[pi])
 		return(match_wildcard(pattern,  match, pi + 1, mi + 1));
 	return false;
-}
-
-std::string str_lower(std::string src)
-{
-	std::string lower(src);
-	size_t i = 0;
-	while(i < src.size())
-	{
-		lower[i] = std::tolower(src[i]);
-		i++;
-	}
-	return lower;
 }

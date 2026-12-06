@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/07 12:50:09 by pedro             #+#    #+#             */
-/*   Updated: 2026/12/06 18:37:01 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 19:23:43 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -67,7 +67,7 @@ bool Server::check_allchans(const std::vector<std::string> &chans, Client *clien
 	i = 0;
 	while (i < chans.size())
 	{
-		if (this->_channels.find(str_lower(chans[i])) == this->_channels.end())
+		if (this->_channels.find(irc_lower(chans[i])) == this->_channels.end())
 		{
 			if (client != NULL)
 			{

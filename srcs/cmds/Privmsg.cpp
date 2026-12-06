@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/08 21:20:32 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 18:24:38 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 19:22:58 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -36,7 +36,7 @@ int Server::privmsg_cmd(Client &client, const std::vector<std::string> &params)
 	while (i < targets.size())
 	{
 		target = targets[i++];
-		if (target.empty() || !processed.insert(str_lower(target)).second)
+		if (target.empty() || !processed.insert(irc_lower(target)).second)
 			continue ;
 		bot = this->findBot(target);
 		if (bot)
@@ -67,13 +67,7 @@ int Server::privmsg_cmd(Client &client, const std::vector<std::string> &params)
 				this->send_reply(client, RPL_AWAY, it->second.get_nick(), it->second.get_away_msg());
 			continue ;
 		}
-		chanit = this->_channels.begin();
-		while (chanit != this->_channels.end())
-		{
-			if (same_nick(chanit->second.getName(), target))
-				break ;
-			chanit++;
-		}
+		chanit = this->_channels.find(irc_lower(target));
 		if (chanit == this->_channels.end())
 		{
 			this->send_error(client, ERR_NOSUCHNICK, target);
@@ -81,7 +75,12 @@ int Server::privmsg_cmd(Client &client, const std::vector<std::string> &params)
 		}
 		if (chanit->second.getMode().no_external_msgs && !chanit->second.getClients().count(client.get_client_fd()))
 		{
-			this->send_error(client, ERR_CANNOTSENDTOCHAN, target);
+			this->send_error(client, ERR_CANNOTSENDTOCHAN, chanit->second.getName());
+			continue ;
+		}
+		if (chanit->second.PAC_check(client))
+		{
+			this->send_error(client, ERR_CANNOTSENDTOCHAN, chanit->second.getName());
 			continue ;
 		}
 		clienit = chanit->second.getClients().begin();
