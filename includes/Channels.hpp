@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/07 14:11:26 by pedro             #+#    #+#             */
-/*   Updated: 2026/11/06 10:37:41 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 18:16:56 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -41,13 +41,14 @@ class	Channel
 		std::vector<t_banmask>  getBanmask(void);
 		t_cmode 				getMode(void) const;
 				
-		int	 joinChannel(Client &guest, std::string key);
-		int  leaveChannel(Client &guest);
-		int  PAC_check(Client &guest);
-		bool addBanMask(std::string banmask);
-		bool inviteUser(Client &guest);
-		void removeBanMask(std::string banmask);
-		void setMode(bool invite, bool topic_restricted, std::string topic, t_ulimit users, std::string key);
+		int		joinChannel(Client &guest, std::string key);
+		int 	leaveChannel(Client &guest);
+		int 	PAC_check(Client &guest);
+		bool	addBanMask(std::string banmask);
+		bool	inviteUser(Client &guest);
+		void	removeBanMask(std::string banmask);
+		void	setMode(bool invite, bool topic_restricted, std::string topic, t_ulimit users, std::string key);
+		void	setNoExternalMsgs(bool value);
 };
 
 #endif // !CHANNELS_HPP

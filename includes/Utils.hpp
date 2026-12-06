@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/08 16:14:29 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 16:19:55 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 18:14:20 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -37,6 +37,7 @@ typedef struct s_mode
 	t_ulimit	users;
 	bool		invite_only;
 	bool		topic_restricted;
+	bool 		no_external_msgs;
 }	t_cmode;
 
 typedef struct s_modecmd
@@ -72,6 +73,7 @@ void	parse_params(std::string params, std::vector<std::string> &parsed);
 bool	is_valid_user_mode(const std::string &mode);
 void	parse_msg(const std::string &msg, std::string &cmd, std::vector<std::string> &params);
 void	log_tcp(log_type type, int fd, ssize_t bytes, const std::string &data);
+void	log_info(int fd, const std::string &msg);
 bool	match_wildcard(std::string pattern, std::string match, size_t pi = 0, size_t mi = 0);
 bool	match_ban(Client &client, t_banmask ban);
 

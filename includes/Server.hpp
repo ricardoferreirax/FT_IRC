@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/27 23:58:32 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 16:15:46 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 18:21:37 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -173,7 +173,8 @@ class	Server
 		bool 	handle_omode(Client &client, std::string chan_name, t_modecmd flag);
 		bool 	handle_lmode(Client &client, std::string chan_name, t_modecmd flag);
 		bool 	handle_bmode(Client &client, std::string chan_name, t_modecmd flag);
-
+		bool	handle_nmode(Client &client, std::string chan_name, t_modecmd flag);
+		
 		void 	leaveChans(Client client);
 		bool 	check_allchans(const std::vector<std::string> &chans, Client *client = NULL);
 		std::map<int, Client>::iterator reverseClientSearch(std::string nick);

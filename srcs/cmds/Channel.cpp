@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/09 14:50:06 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/11/12 16:14:56 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 18:33:47 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,15 +16,16 @@
 
 int Server::join_cmd(Client &client, const std::vector<std::string> &params)
 {
-	size_t	i;
-	int		ret;
-
 	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client *>::iterator it;
-	std::vector<std::string> c_names;
-	std::vector<std::string> keys;
-	std::string chan_name;
-	std::string key;
+	std::map<int, Client *>::iterator 		 it;
+	std::vector<std::string> 				 c_names;
+	std::vector<std::string> 				 keys;
+	std::string 							 chan_name;
+	std::string 							 key;
+	size_t 									 i;
+	int 									 ret;
+
+
 	if (params.empty() || params[0].empty())
 		return (ERR_NEEDMOREPARAMS);
 	c_names = ft_split(params[0], ',');
@@ -39,17 +40,17 @@ int Server::join_cmd(Client &client, const std::vector<std::string> &params)
 		{
 			switch (ret)
 			{
-			case -1:
-				this->send_notice(client, "Chan name cannot be empty");
-				break ;
-			case -2:
-				this->send_notice(client, "Chan name must be between 2 and 50 chars");
-				break ;
-			case -3:
-				this->send_notice(client, "Chan must start with # or &");
-				break ;
-			default:
-				this->send_notice(client, "Invalid char " + std::string(1, chan_name[ret]) + " in " + chan_name);
+				case -1:
+					log_info(client.get_client_fd(), "Chan name cannot be empty");
+					break ;
+				case -2:
+					log_info(client.get_client_fd(), "Chan name must be between 2 and 50 chars");
+					break ;
+				case -3:
+					log_info(client.get_client_fd(), "Chan must start with # or &");
+					break ;
+				default:
+					log_info(client.get_client_fd(), "Invalid char " + std::string(1, chan_name[ret]) + " in " + chan_name);
 			}
 			this->send_error(client, ERR_BADCHANMASK, chan_name);
 			i++;
@@ -58,17 +59,18 @@ int Server::join_cmd(Client &client, const std::vector<std::string> &params)
 		key = "";
 		if (i < keys.size())
 			key = keys[i];
-		chanit = this->_channels.find(chan_name);
-		if (chanit == this->_channels.end()) // if channel doesn't exist->create it and add client as chanop
+		chanit = this->_channels.find(str_lower(chan_name));
+		if (chanit == this->_channels.end())
 		{
 			Channel ch(chan_name, default_mode(), client);
-			this->_channels.insert(std::make_pair(chan_name, ch));
-			chanit = this->_channels.find(chan_name);
-			this->send_notice(client, "You created Channel " + chan_name);
+			this->_channels.insert(std::make_pair(str_lower(chan_name), ch));
+			chanit = this->_channels.find(str_lower(chan_name));
+			log_info(client.get_client_fd(), "You created Channel " + chan_name);
 		}
 		else
 		{
-			ret = chanit->second.joinChannel(client, key); // if channel exists->try to join client to channel
+			chan_name = chanit->second.getName();
+			ret = chanit->second.joinChannel(client, key);
 			if (ret != 0)
 			{
 				if (ret == 1)
@@ -88,13 +90,13 @@ int Server::join_cmd(Client &client, const std::vector<std::string> &params)
 		it = chanit->second.getClients().begin();
 		while (it != chanit->second.getClients().end())
 		{
-			this->send_cmd(client, *it->second, "JOIN " + chan_name); // send JOIN to all clients in channel
+			this->send_cmd(client, *it->second, "JOIN " + chan_name);
 			it++;
 		}
 		if (!chanit->second.getMode().topic.empty())
-			this->send_reply(client, RPL_TOPIC, chan_name, chanit->second.getMode().topic); // has topic->send topic to client
+			this->send_reply(client, RPL_TOPIC, chan_name, chanit->second.getMode().topic);
 		else
-			this->send_reply(client, RPL_NOTOPIC, chan_name, "No topic is set"); // has no topic->send no topic to client
+			this->send_reply(client, RPL_NOTOPIC, chan_name, "No topic is set");
 		this->send_names(client, chanit->second, chan_name);
 		this->send_reply(client, RPL_ENDOFNAMES, chan_name, "");
 		i++;
@@ -162,27 +164,27 @@ int Server::topic_cmd(Client &client, const std::vector<std::string> &params)
 
 int Server::mode_cmd(Client &client, const std::vector<std::string> &params)
 {
-	size_t	i;
-	int		ret;
-	bool	res;
-	bool	newop;
-
 	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client *>::iterator it;
-	std::vector<t_modecmd> flags;
-	std::string msg;
+	std::map<int, Client *>::iterator 		 it;
+	std::vector<t_modecmd> 					 flags;
+	std::string 							 msg;
+	size_t 									 i;
+	int    									 ret;
+	bool   									 res;
+	bool   									 newop;
+
 	if (params.empty() || params[0].empty())
 		return (ERR_NEEDMOREPARAMS);
-	chanit = this->_channels.find(params[0]);
+	chanit = this->_channels.find(str_lower(params[0]));
 	if (chanit == this->_channels.end())
 		return (ERR_NOSUCHCHANNEL);
-	if (params.size() < 2) // MODE #channel
+	if (params.size() < 2)
 	{
-		this->send_channel_modes(client, chanit->second); // no mode provided->send channel modes to client
+		this->send_channel_modes(client, chanit->second);
 		return (0);
 	}
 	if (!chanit->second.getChannops().count(client.get_client_fd()))
-		return (ERR_CHANOPRIVSNEEDED); // only chanops can change channel modes
+		return (ERR_CHANOPRIVSNEEDED);
 	ret = tokenize_mode_flags(params[1], flags, params, 2);
 	if (ret == -1)
 		return (ERR_UNKNOWNMODE);
@@ -194,37 +196,40 @@ int Server::mode_cmd(Client &client, const std::vector<std::string> &params)
 	while (i < flags.size())
 	{
 		if (!chanit->second.getChannops().count(client.get_client_fd()))
-			return (ERR_CHANOPRIVSNEEDED); // check again in case mode rmv privileges
-		newop = false;                     // no new chanop is set
+			return (ERR_CHANOPRIVSNEEDED);
+		newop = false;
 		if (flags[i].flag == 'o' && !flags[i].is_add && chanit->second.getChannops().size() == 1)
-			newop = true; // -o will rmv the only chanop->set new chanop to first client
+			newop = true;
 		res = false;
 		switch (flags[i].flag)
 		{
-		case 'i':
-			res = this->handle_imode(client, params[0], flags[i]);
-			break ;
-		case 't':
-			res = this->handle_tmode(client, params[0], flags[i]);
-			break ;
-		case 'k':
-			res = this->handle_kmode(client, params[0], flags[i]);
-			break ;
-		case 'o':
-			res = this->handle_omode(client, params[0], flags[i]);
-			break ;
-		case 'l':
-			res = this->handle_lmode(client, params[0], flags[i]);
-			break ;
-		case 'b':
-			res = this->handle_bmode(client, params[0], flags[i]);
-			break ;
-		default:
-			break ;
+			case 'i':
+				res = this->handle_imode(client, params[0], flags[i]);
+				break ;
+			case 't':
+				res = this->handle_tmode(client, params[0], flags[i]);
+				break ;
+			case 'n':
+				res = this->handle_nmode(client, params[0], flags[i]);
+				break ;
+			case 'k':
+				res = this->handle_kmode(client, params[0], flags[i]);
+				break ;
+			case 'o':
+				res = this->handle_omode(client, params[0], flags[i]);
+				break ;
+			case 'l':
+				res = this->handle_lmode(client, params[0], flags[i]);
+				break ;
+			case 'b':
+				res = this->handle_bmode(client, params[0], flags[i]);
+				break ;
+			default:
+				break ;
 		}
 		if (res)
 		{
-			msg = "MODE " + params[0] + " ";
+			msg = "MODE " + chanit->second.getName() + " ";
 			if (flags[i].is_add)
 				msg += "+";
 			else
@@ -235,11 +240,11 @@ int Server::mode_cmd(Client &client, const std::vector<std::string> &params)
 			it = chanit->second.getClients().begin();
 			while (it != chanit->second.getClients().end())
 			{
-				this->send_cmd(client, *it->second, msg); // send mode change to all clients
+				this->send_cmd(client, *it->second, msg);
 				it++;
 			}
 			if (newop && !chanit->second.getChannops().empty())
-				this->notify_new_op(chanit->second, *chanit->second.getChannops().begin()); // if new chanop is set->notify clients
+				this->notify_new_op(chanit->second, *chanit->second.getChannops().begin());
 		}
 		i++;
 	}

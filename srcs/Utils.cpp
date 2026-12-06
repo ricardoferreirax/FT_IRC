@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/06 17:01:42 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 16:17:41 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 18:36:46 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,6 +19,7 @@ t_cmode	default_mode(void)
 
 	def.invite_only = false;
 	def.topic_restricted = false;
+	def.no_external_msgs = true;
 	def.topic = "";
 	def.users.u_count = 1;
 	def.users.u_limit = 0;
@@ -337,6 +338,11 @@ void	log_tcp(log_type type, int fd, ssize_t bytes, const std::string &data)
 		started = true;
 	}
 	std::cout << " \033[90m(" << bytes << "B)\033[0m\n";
+}
+
+void	log_info(int fd, const std::string &msg)
+{
+	std::cout << "\033[1;33m[Server -> Client " << fd << "]  Info\033[0m   >>   " << msg << std::endl;
 }
 
 bool match_wildcard(std::string pattern, std::string match, size_t pi, size_t mi)

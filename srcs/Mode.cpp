@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/26 17:31:45 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/11/12 17:09:21 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 18:37:49 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -80,7 +80,7 @@ int	tokenize_mode_flags(const std::string &params, std::vector<t_modecmd> &flags
 		else
 		{
 			if (params[i] != 'i' && params[i] != 't' && params[i] != 'k' && params[i] != 'o' 
-				&& params[i] != 'l' && params[i] != 'b')
+				&& params[i] != 'l' && params[i] != 'b' && params[i] != 'n')
 				return (-1); // invalid mode flag
 			needs_param = false;
 			if (params[i] == 'o' || (params[i] == 'k' && is_add) || (params[i] == 'l' && is_add))
@@ -106,7 +106,7 @@ Channel *Server::validate_channel_op(Client &client, const std::string &channel_
 {
 	std::map<std::string, Channel>::iterator chanit;
 
-	chanit = this->_channels.find(channel_name);
+	chanit = this->_channels.find(str_lower(channel_name));
 	if (chanit == this->_channels.end())
 	{
 		this->send_error(client, ERR_NOSUCHCHANNEL, channel_name);
@@ -278,5 +278,22 @@ bool Server::handle_bmode(Client &client, std::string chan_name, t_modecmd flag)
 	else
 		channel->removeBanMask(flag.param);
 	// std::cout << "Channel " << chan_name << " now has " << flag.is_add << " b" << std::endl;
+	return (true);
+}
+
+bool Server::handle_nmode(Client &client, std::string chan_name, t_modecmd flag)
+{
+	Channel *channel;
+
+	channel = this->validate_channel_op(client, chan_name);
+	if (!channel)
+		return (false);
+	if (channel->getMode().no_external_msgs == flag.is_add)
+		return (false);
+	channel->setNoExternalMsgs(flag.is_add);
+	if (flag.is_add)
+		log_info(client.get_client_fd(), "External messages disabled in " + channel->getName());
+	else
+		log_info(client.get_client_fd(), "External messages enabled in " + channel->getName());
 	return (true);
 }

@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/27 21:53:54 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 16:37:54 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 18:38:09 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -200,12 +200,14 @@ void Server::send_channel_modes(Client &client, Channel &channel)
 	std::ostringstream limit;
 	std::string 	   modes;
 	std::string 	   args;
-	
+
 	modes = "+";
 	if (channel.getMode().invite_only)
 		modes += "i";
 	if (channel.getMode().topic_restricted)
 		modes += "t";
+	if (channel.getMode().no_external_msgs)
+		modes += "n";
 	if (!channel.getMode().key.empty())
 	{
 		modes += "k";

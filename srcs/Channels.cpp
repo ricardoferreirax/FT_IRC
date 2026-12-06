@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/07 12:50:09 by pedro             #+#    #+#             */
-/*   Updated: 2026/11/10 21:02:04 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 18:37:01 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -62,15 +62,18 @@ std::vector<t_banmask> Channel::getBanmask(void)
 
 bool Server::check_allchans(const std::vector<std::string> &chans, Client *client)
 {
-	size_t	i;
+	size_t i;
 
 	i = 0;
 	while (i < chans.size())
 	{
-		if (this->_channels.find(chans[i]) == this->_channels.end())
+		if (this->_channels.find(str_lower(chans[i])) == this->_channels.end())
 		{
 			if (client != NULL)
-				this->send_error(*client, ERR_NOSUCHCHANNEL, chans[i] + ", no action was taken");
+			{
+				this->send_error(*client, ERR_NOSUCHCHANNEL, chans[i]);
+				log_info(client->get_client_fd(), "No action was taken");
+			}
 			return (false);
 		}
 		i++;
@@ -137,10 +140,6 @@ int Channel::joinChannel(Client &guest, std::string key)
 	return (0);
 }
 
-/**
- * @brief Makes a client leave the channel
- * @return Returns the new channop FD if the use that left was the last channop, -1 if there's no more user in the channel, otherwise it retunrs 0
- */
 int Channel::leaveChannel(Client &guest)
 {
 	std::map<int, Client *>::iterator clienit;
@@ -182,4 +181,9 @@ void Channel::setMode(bool invite, bool topic_restricted, std::string topic, t_u
 	this->_mode.topic = topic;
 	this->_mode.users = users;
 	this->_mode.key = key;
+}
+
+void Channel::setNoExternalMsgs(bool value)
+{
+	this->_mode.no_external_msgs = value;
 }

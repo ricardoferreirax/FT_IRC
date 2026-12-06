@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/08 21:09:17 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/11/25 18:10:20 by pedro            ###   ########.fr       */
+/*   Updated: 2026/12/06 17:21:51 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -23,7 +23,7 @@ int Server::pass_cmd(Client &client, const std::vector<std::string> &params)
 	if (params[0] != this->_pass)
 		return (ERR_PASSWDMISMATCH);
 	client.set_auth(true);
-	this->send_notice(client, "PASS accepted");
+	log_info(client.get_client_fd(), "PASS accepted.");
 	return (0);
 }
 
@@ -55,20 +55,19 @@ int Server::nick_cmd(Client &client, const std::vector<std::string> &params)
 		for (it = this->_clients.begin(); it != this->_clients.end(); ++it)
 		{
 			if (it->first == client.get_client_fd())
-				continue ; // if client is the same as sender->skip
+				continue ; // client is same as sender->skip
 			for (chanit = this->_channels.begin(); chanit != this->_channels.end(); ++chanit)
 			{
 				if (chanit->second.getClients().count(client.get_client_fd()) && chanit->second.getClients().count(it->first))
 				{
-					this->send_cmd(client, it->second, "NICK :" + nick); // if clients are in same channel->send NICK to other client
+					this->send_cmd(client, it->second, "NICK :" + nick); // clients are in same channel->send NICK to other client
 					break ;
 				}
 			}
 		}
 	}
-	else
-		this->send_notice(client, "NICK set to: " + nick); // if client not registered->send notice to client
 	client.set_nick(nick);
+	log_info(client.get_client_fd(), "NICK set to " + nick);
 	return (0);
 }
 
@@ -95,6 +94,7 @@ int Server::user_cmd(Client &client, const std::vector<std::string> &params)
 		return (ERR_INVALIDUSERMODE);
 	client.set_user(username);
 	client.set_realname(realname);
+	log_info(client.get_client_fd(), "USER set to: " + username);
 	return (0);
 }
 
@@ -109,10 +109,10 @@ int Server::fast_cmd(Client &client, const std::vector<std::string> &params)
 	client.set_user(generateRandomString(3) + ".ff");
 	client.set_registered(true);
 	client.set_host_ip(generateRandomString(4) + ".fast");
-	to_send += "You shall be named: " + client.get_nick() + "\n";
-	to_send += "Your home kingdom shall be: " + client.get_host_ip() + "\n";
-	to_send += "Thy user shall be sung as: " + client.get_user() + "\n";
-	to_send += "Go forth, make haste, child of Mercury\r\n";
+	// to_send += "You shall be named: " + client.get_nick() + "\n";
+	// to_send += "Your home kingdom shall be: " + client.get_host_ip() + "\n";
+	// to_send += "Thy user shall be sung as: " + client.get_user() + "\n";
+	// to_send += "Go forth, make haste, child of Mercury\r\n";
 	this->send_notice(client, to_send);
 	return (0);
 }
