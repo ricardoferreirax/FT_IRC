@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/08 21:20:43 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 20:48:00 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 22:12:51 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -35,7 +35,7 @@ bool Server::help_topics(Client &client, const std::string &cmd)
 		lines.push_back("<parameter> - Required parameter.");
 		lines.push_back("[parameter] - Optional parameter.");
 		lines.push_back("{parameter} - Zero or more repetitions.");
-		lines.push_back("a|b         - Choose one of the alternatives.");
+		lines.push_back("    a|b     - Choose one of the alternatives.");
 		lines.push_back(":parameter  - Final parameter, which may contain spaces.");
 		lines.push_back("");
 		lines.push_back("Do not type the notation delimiters <>, [] or {}.");
@@ -48,21 +48,33 @@ bool Server::help_topics(Client &client, const std::string &cmd)
 		lines.push_back("Syntax: MODE <channel> [<modes> [<modeparams>]]");
 		lines.push_back("Use + to enable and - to disable modes.");
 		lines.push_back("Only channel operators can modify channel modes.");
+		lines.push_back("Use MODE <channel> to view the current channel modes.");
 		lines.push_back("");
-		lines.push_back("+i / -i - Enable/disable invite-only access.");
-		lines.push_back("+t / -t - Restrict/allow topic changes by regular members.");
-		lines.push_back("+n / -n - Block/allow external messages (+n by default).");
-		lines.push_back("+k <key> / -k - Set/remove the channel key.");
-		lines.push_back("+l <limit> / -l - Set/remove the user limit (positive integer).");
-		lines.push_back("+o <nick> / -o <nick> - Grant/revoke channel operator privileges.");
-		lines.push_back("+b <mask> / -b <mask> - Add/remove a channel ban.");
+		lines.push_back("Examples:");
+		lines.push_back("MODE #channel +it/-it          - Enable/Disable invite-only and topic restriction.");
+		lines.push_back("MODE #channel +i+t/-i-t        - Enable/Disable both modes using separate +/- signs.");
+		lines.push_back("MODE #channel -i+t/+it-n       - Disable invite-only and topic and disable n.");
+		lines.push_back("MODE #channel +kl secret 10    - Set the channel key to secret and the user limit to 10.");
+		lines.push_back("MODE #channel +oo nick1 nick2  - Grant operator privileges to nick1 and nick2.");
+		lines.push_back("MODE #channel +o-o nick1 nick2 - Grant operator privileges to nick1 and revoke them from nick2.");
+		lines.push_back("MODE #channel -k+l 20 - Remove the channel key and set the user limit to 20.");
+		lines.push_back("");
+		lines.push_back("** Channel Ban List **");
+		lines.push_back("Use MODE <channel> +b without a mask to view the ban list.");
 		lines.push_back("");
 		lines.push_back("** Ban Mask Syntax **");
 		lines.push_back("<nickname>!<username>@<hostname>");
 		lines.push_back("* matches zero or more characters.");
 		lines.push_back("? matches exactly one character.");
+		lines.push_back("");
+		lines.push_back("Examples:");
+		lines.push_back("nick!*@*       - Match the nickname Pedro.");
+		lines.push_back("*!nick@*       - Match the username pedro.");
+		lines.push_back("*!*@localhost   - Match users connecting from localhost.");
+		lines.push_back("");
 		lines.push_back("Banned users cannot join or send messages to the channel.");
 		lines.push_back("Banning a user does not automatically kick them.");
+		lines.push_back("Use KICK to remove a banned user from the channel.");
 		lines.push_back("");
 	}
 	else

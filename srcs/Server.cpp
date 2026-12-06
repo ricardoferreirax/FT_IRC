@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/28 05:42:35 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 20:55:01 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/06 22:22:16 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -27,7 +27,7 @@
 
 Server::Server(const std::string &port, const std::string &pass)
 {
-	time_t	now;
+	time_t now;
 
 	this->_port = validate_port(port);
 	if (pass.empty())
@@ -43,10 +43,9 @@ Server::Server(const std::string &port, const std::string &pass)
 	this->_opers["admin"] = "sudo";
 	this->_restart = false;
 	Bot bot("Miku", "bots/Miku.conf");
-	this->_bots.insert(std::make_pair(str_lower("Miku"), bot));
+	this->_bots.insert(std::make_pair(irc_lower("Miku"), bot));
 }
 
-// close all client connections
 Server::~Server()
 {
 	this->close_connections(SERVER_SHUTDOWN, -1);
@@ -69,11 +68,31 @@ int Server::get_epoll_fd() const
 
 Bot *Server::findBot(const std::string &nick)
 {
-	std::map<std::string, Bot>::iterator botit = this->_bots.find(str_lower(nick));
+	std::map<std::string, Bot>::iterator botit;
+
+	botit = this->_bots.find(irc_lower(nick));
 	if (botit == this->_bots.end())
 		return (NULL);
 	return (&botit->second);
 }
+
+bool Server::isBotNick(const std::string &nick) const
+{
+	return (this->_bots.count(str_lower(nick)) > 0);
+}
+
+Bot *Server::findBot_byRequest(int fd)
+{
+	std::map<std::string, Bot>::iterator botit = this->_bots.begin();
+	while (botit != this->_bots.end())
+	{
+		if (botit->second.get_request(fd))
+			return (&botit->second);
+		botit++;
+	}
+	return (NULL);
+}
+
 
 void Server::notify_quit(Client &client, const std::string &reason)
 {
@@ -218,6 +237,7 @@ void Server::monitor_epoll_events()
 	epoll_event							 event;
 	epoll_event							 events[10];
 	int									 ready;
+	int									 i;
 
 	this->_epoll_fd = epoll_create1(0);
 	if (this->_epoll_fd < 0)
@@ -242,7 +262,7 @@ void Server::monitor_epoll_events()
 			if (this->_epoll_fd < 0)
 				throw std::runtime_error("IRC: epoll_create1() failed.");
 			Bot bot("Miku", "bots/Miku.conf");
-			this->_bots.insert(std::make_pair(str_lower("Miku"), bot));
+			this->_bots.insert(std::make_pair(irc_lower("Miku"), bot));
 			botit = this->_bots.begin();
 			while (botit != this->_bots.end())
 			{
@@ -257,7 +277,7 @@ void Server::monitor_epoll_events()
 			std::cout << "[SERVER] Restarted successfully!" << std::endl;
 			continue ;
 		}
-		ready = epoll_wait(this->_epoll_fd, events, 10, -1);
+		ready = epoll_wait(this->_epoll_fd, events, 10, 1000);
 		if (ready < 0)
 		{
 			if (!alive)
@@ -266,11 +286,13 @@ void Server::monitor_epoll_events()
 				continue ;
 			throw std::runtime_error("IRC: epoll_wait() failed.");
 		}
-		for (int i = 0; i < ready && alive; i++)
+		i = 0;
+		while (i < ready && alive)
 		{
 			this->handle_epoll_event(events[i].data.fd, events[i].events);
 			if (this->_restart)
 				break ;
+			i++;
 		}
 	}
 }
@@ -280,8 +302,8 @@ void Server::monitor_epoll_events()
 // EPOLLOUT on client socket -> is ready to send pending data -> write data TO client
 int Server::handle_epoll_event(int fd, int events)
 {
-	int	ret;
-	Bot	*bot;
+	Bot *bot;
+	int  ret;
 
 	if (fd == this->_listen_fd)
 	{
@@ -299,12 +321,12 @@ int Server::handle_epoll_event(int fd, int events)
 		return (SOCKET_ERROR);
 	if (events & (EPOLLERR | EPOLLHUP))
 	{
-		this->close_connections(CLIENT_DISCONNECT, fd); // disconnect clients with epoll error or hangup
+		this->close_connections(CLIENT_DISCONNECT, fd);
 		return (SOCKET_ERROR);
 	}
 	if ((events & EPOLLIN) && !this->_clients[fd].get_quit())
 	{
-		ret = this->handle_socket_data(fd, EPOLLIN, CLIENT_SOCKET); // receive data from clients
+		ret = this->handle_socket_data(fd, EPOLLIN, CLIENT_SOCKET);
 		if (ret == SOCKET_ERROR)
 		{
 			this->close_connections(CLIENT_DISCONNECT, fd);
@@ -313,9 +335,11 @@ int Server::handle_epoll_event(int fd, int events)
 	}
 	if (this->_restart)
 		return (SOCKET_SUCCESS);
+	if (this->_clients.find(fd) == this->_clients.end())
+		return (SOCKET_SUCCESS);
 	if (events & EPOLLOUT)
 	{
-		ret = this->handle_socket_data(fd, EPOLLOUT, CLIENT_SOCKET); // send data to clients
+		ret = this->handle_socket_data(fd, EPOLLOUT, CLIENT_SOCKET);
 		if (ret == SOCKET_ERROR)
 		{
 			this->close_connections(CLIENT_DISCONNECT, fd);
@@ -362,7 +386,7 @@ void Server::execute_cmd(Client &client, const std::string &cmd, const std::vect
 	typedef int (Server::*Cmd)(Client &, const std::vector<std::string> &);
 	std::map<std::string, Cmd>::iterator it;
 	std::map<std::string, Cmd> 			 cmds;
-	int			 						 ret;
+	int 								 ret;
 
 	cmds["PASS"] = &Server::pass_cmd;
 	cmds["NICK"] = &Server::nick_cmd;
@@ -394,13 +418,14 @@ void Server::execute_cmd(Client &client, const std::string &cmd, const std::vect
 		this->send_error(client, ERR_UNKNOWNCOMMAND, cmd);
 		return ;
 	}
-	if (!client.get_registered() && cmd != "PASS" && cmd != "NICK" && cmd != "USER" && cmd != "FAST" && cmd != "HELP" && cmd != "PING" && cmd != "QUIT")
+	if (!client.get_registered() && cmd != "PASS" && cmd != "NICK" && cmd != "USER" && cmd != "FAST" 
+		&& cmd != "HELP" && cmd != "PING" && cmd != "QUIT")
 	{
 		this->send_error(client, ERR_NOTREGISTERED, cmd);
 		return ;
 	}
 	ret = (this->*(it->second))(client, params);
-	if (cmd == "QUIT")
+	if (client.get_quit() || this->_restart)
 		return ;
 	if (ret != 0)
 	{
@@ -410,27 +435,10 @@ void Server::execute_cmd(Client &client, const std::string &cmd, const std::vect
 	if (!client.get_registered() && client.can_register())
 	{
 		client.set_registered(true);
-		std::cout << "\n\033[1;36m" << "✓ CLIENT " << client.get_client_fd() << " REGISTERED" << "\033[0m\n\n";
+		std::cout << "\n\033[1;36m" << "✓ CLIENT " << client.get_client_fd() << " REGISTERED\033[0m\n\n";
 		this->send_reply(client, RPL_WELCOME, "", "Welcome to the Internet Relay Network " + client.get_nick() + "!" + client.get_user() + "@" + client.get_host_ip());
 		this->send_reply(client, RPL_YOURHOST, "", "Your host is " + this->_name + ", running version 1.1");
 		this->send_reply(client, RPL_CREATED, "", "This server was created " + this->_date);
-		this->send_reply(client, RPL_MYINFO, this->_name + " 1.1 o itkolb", "");
+		this->send_reply(client, RPL_MYINFO, this->_name + " 1.1 o itkolbn", "");
 	}
-}
-
-bool Server::isBotNick(const std::string &nick) const
-{
-	return (this->_bots.count(str_lower(nick)) > 0);
-}
-
-Bot *Server::findBot_byRequest(int fd)
-{
-	std::map<std::string, Bot>::iterator botit = this->_bots.begin();
-	while (botit != this->_bots.end())
-	{
-		if (botit->second.get_request(fd))
-			return (&botit->second);
-		botit++;
-	}
-	return (NULL);
 }
