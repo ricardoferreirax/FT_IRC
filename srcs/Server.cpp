@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/28 05:42:35 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/07 10:09:10 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 13:46:16 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -25,6 +25,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+// init server config, validates port and pass, and sets initial state of server and its fds.
 Server::Server(const std::string &port, const std::string &pass)
 {
 	time_t now;
@@ -92,6 +93,7 @@ Bot *Server::findBot_byRequest(int fd)
 	return (NULL);
 }
 
+// init default bot from its config file, shares server's epoll instance to avoid a separate event loop
 void Server::init_bots(void)
 {
 	try
@@ -107,31 +109,7 @@ void Server::init_bots(void)
 	}
 }
 
-void Server::notify_quit(Client &client, const std::string &reason)
-{
-	std::map<std::string, Channel>::iterator chanit;
-	std::map<int, Client *>::iterator 		 it;
-	std::set<int> 							 notified;
-	int 									 fd;
-
-	fd = client.get_client_fd();
-	chanit = this->_channels.begin();
-	while (chanit != this->_channels.end())
-	{
-		if (chanit->second.getClients().count(fd))
-		{
-			it = chanit->second.getClients().begin();
-			while (it != chanit->second.getClients().end())
-			{
-				if (it->first != fd && it->second->get_registered() && !it->second->get_quit() && notified.insert(it->first).second)
-					this->send_cmd(client, *it->second, "QUIT :" + reason);
-				it++;
-			}
-		}
-		chanit++;
-	}
-}
-
+// rmvs a client from all channels, invitations and pending bot requests
 void Server::disconnect_client(int fd)
 {
 	std::map<std::string, Channel>::iterator chanit;
@@ -157,13 +135,13 @@ void Server::disconnect_client(int fd)
 		if (chanit->second.getClients().count(fd))
 		{
 			ret = chanit->second.leaveChannel(clienit->second);
-			if (ret == -1)
+			if (ret == -1) // channel empty
 			{
 				this->_channels.erase(chanit++);
 				continue ;
 			}
 			if (ret > 0)
-				this->notify_new_op(chanit->second, ret);
+				this->notify_new_op(chanit->second, ret); // notify new chanop if leaving client was an op
 		}
 		chanit++;
 	}
@@ -174,6 +152,8 @@ void Server::disconnect_client(int fd)
 	std::cout << "\n\033[1;31m- Client " << fd << " disconnected\033[0m\n\n";
 }
 
+// handles disconnections, server shutdowns and restarts, cleans up bot requests, channels 
+// and clients, closes all server fds during shutdown or restart and resets them to prevent double closing.
 void Server::close_connections(close_type type, int fd)
 {
 	std::map<int, Client>::iterator 	 clienit;
@@ -217,7 +197,8 @@ void Server::close_connections(close_type type, int fd)
 		std::cout << "[SERVER] Closed!" << std::endl;
 }
 
-// listen() changes socket into a listening socket ready to accept connections
+// creates a non-blocking ipv4 tcp socket and enables address reuse, binds it to all local interfaces 
+// on specified port in network byte order. Sets socket to listening mode to accept connections.
 void Server::start_socket()
 {
 	sockaddr_in	server_addr;
@@ -242,8 +223,10 @@ void Server::start_socket()
 	std::cout << "\n[SERVER] Listening on all interfaces (0.0.0.0:" << this->_port << ")" << std::endl;
 }
 
-// give bot same epoll fd used by server, bot registers its sockets w/out creating other epoll
-// epoll_wait wait till at least one registered socket have events -> return nb of ready events
+// creates a epoll instance shared by server, clients and bots. epoll is a mechanism that monitors multiple fds, 
+// allowing a single thread to handle multiple connections w/out blocking on individual sockets. 
+// epoll_ctl() registers, modifies or removes fds and their monitored events
+// epoll_wait() waits until at least one socket have events -> return nb of ready events  
 void Server::monitor_epoll_events()
 {
 	epoll_event event;
@@ -297,9 +280,11 @@ void Server::monitor_epoll_events()
 	}
 }
 
-// EPOLLIN on listening socket -> a new client connection is waiting -> accept it
-// EPOLLIN on client socket -> has incoming data ready to be received -> read data FROM client
-// EPOLLOUT on client socket -> is ready to send pending data -> write data TO client
+// dispatches events based on whether fd belongs to server, client or bot.
+// EPOLLIN listening socket -> a pending client connection.
+// EPOLLIN -> has incoming data ready to read -> read data FROM client 
+// EPOLLOUT -> socket is ready to send pending data -> write data TO client
+// EPOLLERR indicates a socket error and EPOLLHUP indicates a hangup.
 int Server::handle_epoll_event(int fd, int events)
 {
 	Bot *bot;
@@ -354,8 +339,10 @@ int Server::handle_epoll_event(int fd, int events)
 	return (SOCKET_SUCCESS);
 }
 
-// accept() return a new fd for that client and store its address in client_addr
-// sin_addr stores ipv4 address in network byte order, inet_ntoa() converts this address from binary to readable string
+// accepts pending tcp connection and returns a new client fd and store in client_addr.
+// registers new fd in epoll with EPOLLIN to monitor incoming data, creates client object.
+// sin_addr stores address in network byte order, inet_ntoa() converts this address from 
+// binary to readable string
 void Server::accept_client()
 {
 	epoll_event	event;
@@ -395,6 +382,8 @@ void Server::accept_client()
 	std::cout << "\n\033[1;32m" << "+ CLIENT " << client_fd << " CONNECTED" << "\033[0m\n";
 }
 
+// maps irc cmds to member function pointers and validates client registration.
+// completes client registration and sends welcome replies when requirements are met.
 void Server::execute_cmd(Client &client, const std::string &cmd, const std::vector<std::string> &params)
 {
 	typedef int (Server::*Cmd)(Client &, const std::vector<std::string> &);

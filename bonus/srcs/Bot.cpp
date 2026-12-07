@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/16 13:13:28 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/07 09:53:25 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 14:08:35 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,6 +15,8 @@
 #include "../includes/Bot.hpp"
 #include "../includes/BotUtils.hpp"
 
+// init bot and loads personality and master config files to build system prompt 
+// that defines bot's behavior
 Bot::Bot(std::string name, std::string persona_path) : _epoll_fd(-1), _name(name)
 {
 	std::ostringstream buffer;
@@ -53,7 +55,7 @@ void Bot::set_epoll_fd(int epoll_fd)
 
 bool Bot::has_request(int bot_fd) const
 {
-	return (this->_requests.find(bot_fd) != this->_requests.end());
+	return (this->_requests.find(bot_fd) != this->_requests.end()); // check if bot_fd exists in requests map
 }
 
 void Bot::clear_channel(const std::string &channel)
@@ -61,6 +63,9 @@ void Bot::clear_channel(const std::string &channel)
 	this->_chan_memory.erase(irc_lower(channel));
 }
 
+// clears user memory on client disconnection or all conversation memory when 
+// bot is removed or server shuts down, removes matching request sockets from epoll,
+// closes their fds and erases their entries from request map.
 void Bot::cleanup(clear_type type, int fd, Server *server)
 {
 	std::map<int, t_request>::iterator requestit;
@@ -115,6 +120,10 @@ t_request *Bot::get_request(int fd)
 	return (&it->second);
 }
 
+// builds an http post request to ollama /api/chat endpoint using JSON.
+// includes Qwen model, bot personality, client identity, operator status, history 
+// and current user question, disables streaming to receive a single JSON response 
+// and configures generation params such as context size, temperature and token limit.
 std::string Bot::create_request(Client &client, const std::string &channel, const std::string &question)
 {
 	std::string content;
@@ -139,9 +148,9 @@ std::string Bot::create_request(Client &client, const std::string &channel, cons
 		content += "," + memory;
 	content += ",{\"role\":\"user\",\"content\":\"";
 	content += convert_json(client.get_nick() + ": " + question, JSON_ESCAPE) + "\"}],";
-	content += "\"stream\":false,"
+	content += "\"stream\":false," // returns a single json response instead of streaming partial responses
     "\"keep_alive\":\"10m\","
-    "\"options\":{\"num_predict\":512,"
+    "\"options\":{\"num_predict\":512," // max nbr of generated tokens
     "\"num_ctx\":4096,"
     "\"temperature\":0.7,"
     "\"repeat_penalty\":1.2}}";
@@ -155,7 +164,11 @@ std::string Bot::create_request(Client &client, const std::string &channel, cons
 	return (request);
 }
 
-// create socket to connect to ollama
+// creates a separate non-blocking tcp socket to connect to local Ollama http api at 127.0.0.1:11434.
+// registers bot socket in server's shared epoll instance with EPOLLOUT to monitor connection 
+// completion and readiness for sending.
+// stores request in a map indexed by its bot socket fd, allowing multiple independent requests to be 
+// handled w/out blocking server.
 bool Bot::start_request(Client &client, const std::string &channel, const std::string &question)
 {
 	sockaddr_in	addr;
@@ -213,6 +226,10 @@ bool Bot::start_request(Client &client, const std::string &channel, const std::s
 	return (true);
 }
 
+// validate http response and extracts assistant content from JSON response, handling escaped 
+// chars and quotes, processes response line by line, sanitizing invalid chars.
+// appends msgs to client's send buffer and enables EPOLLOUT so they are sent by main event loop.
+// stores question and answer in memory to provide conversational context for future requests
 void Bot::process_bot_response(t_request &req, Server &server)
 {
 	std::map<int, Client>::iterator client_it;
@@ -299,6 +316,12 @@ void Bot::process_bot_response(t_request &req, Server &server)
 	*memory += ",{\"role\":\"assistant\",\"content\":\"" + convert_json(answer, JSON_ESCAPE) + "\"}";
 }
 
+// handles Ollama socket events from server's epoll loop, uses bot fd to identify corresponding 
+// active HTTP request.
+// EPOLLOUT sends pending HTTP request data through shared socket handler.
+// EPOLLIN receives and accumulates HTTP response data in receive buffer.
+// waits until response is marked as complete before processing it.
+// once completed, removes socket from epoll, closes its fd and releases request resources. 
 bool Bot::handle_bot_event(Server &server, int bot_fd, int events)
 {
 	std::map<int, t_request>::iterator it;

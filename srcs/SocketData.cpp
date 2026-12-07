@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/05 17:17:06 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/03 22:03:05 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 13:53:09 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,6 +15,8 @@
 #include "../includes/Utils.hpp"
 #include <cstring>
 
+// EPOLLIN calls read handler to receive incoming data, while EPOLLOUT calls write handler 
+// to send pending data.
 int Server::handle_socket_data(int fd, int event, e_socket_type type)
 {
 	std::string *recv_buffer;
@@ -49,8 +51,9 @@ int Server::handle_socket_data(int fd, int event, e_socket_type type)
 	return (SOCKET_ERROR);
 }
 
+// recv() reads from non-blocking socket ->return nbr of bytes received, that are appended to 
+// persistent receive buffer because tcp is a byte stream and dont preserve msg boundaries.
 // recv() receive data FROM client through client socket
-// recv() receive response data FROM ollama through bot socket.
 // incomplete msgs remain in client_buffer till more data is received with recv()
 int Server::handle_socket_read(int fd, e_socket_type type, std::string &buffer)
 {
@@ -66,7 +69,7 @@ int Server::handle_socket_read(int fd, e_socket_type type, std::string &buffer)
 	bytes = recv(fd, data, sizeof(data), 0);
 	if (bytes < 0)
 		return (SOCKET_PENDING);
-	if (bytes == 0)
+	if (bytes == 0) // peer closed connection
 	{
 		if (type == CLIENT_SOCKET)
 			return (SOCKET_ERROR);
@@ -77,7 +80,7 @@ int Server::handle_socket_read(int fd, e_socket_type type, std::string &buffer)
 			{
 				req = bot->get_request(fd);
 				if (req)
-					req->response_complete = true;
+					req->response_complete = true; // mark response as complete when remote peer closes connection
 			}
 		}
 		return (SOCKET_SUCCESS);
@@ -115,8 +118,10 @@ int Server::handle_socket_read(int fd, e_socket_type type, std::string &buffer)
 	return (SOCKET_SUCCESS);
 }
 
-// send() send pending data TO client through client socket
-// send() send remaining request data TO ollama through bot socket.
+// send() writes pending data from send buffer-> return nbr of bytes accepted by send().
+// since tcp writes may be partial only successfully sent bytes are removed, preserving 
+// remaining data for next EPOLLOUT event. once buffer is empty, epoll_ctl() monitor
+// to EPOLLIN only, preventing unnecessary EPOLLOUT events.
 int Server::handle_socket_write(int fd, e_socket_type type, std::string &buffer)
 {
 	std::map<int, Client>::iterator it;

@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/27 21:53:54 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 21:50:39 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 11:28:10 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -178,6 +178,32 @@ void Server::send_names(Client &client, Channel &channel, const std::string &cha
 		it++;
 	}
 	this->send_reply(client, RPL_NAMREPLY, "= " + chan_name, names);
+}
+
+// notifies registered clients sharing channel with leaving client
+void Server::notify_quit(Client &client, const std::string &reason)
+{
+	std::map<std::string, Channel>::iterator chanit;
+	std::map<int, Client *>::iterator 		 it;
+	std::set<int> 							 notified;
+	int 									 fd;
+
+	fd = client.get_client_fd();
+	chanit = this->_channels.begin();
+	while (chanit != this->_channels.end())
+	{
+		if (chanit->second.getClients().count(fd))
+		{
+			it = chanit->second.getClients().begin();
+			while (it != chanit->second.getClients().end())
+			{
+				if (it->first != fd && it->second->get_registered() && !it->second->get_quit() && notified.insert(it->first).second)
+					this->send_cmd(client, *it->second, "QUIT :" + reason);
+				it++;
+			}
+		}
+		chanit++;
+	}
 }
 
 void Server::notify_new_op(Channel &channel, int fd)

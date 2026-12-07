@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/06 17:01:42 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/07 07:20:02 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 13:55:38 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -209,6 +209,7 @@ void	buffer_msg(Client &client, std::string msg, int epoll_fd)
 		throw std::runtime_error("IRC: epoll_ctl() failed.");
 }
 
+// parses an msg into a cmd and its params, rejects msgs containing NULL, CR or LF characters.
 void	parse_msg(const std::string &msg, std::string &cmd, std::vector<std::string> &params)
 {
 	std::string trailing;

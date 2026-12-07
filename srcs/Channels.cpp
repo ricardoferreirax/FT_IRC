@@ -6,18 +6,13 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/07 12:50:09 by pedro             #+#    #+#             */
-/*   Updated: 2026/12/06 19:23:43 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 14:09:07 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "../includes/Channels.hpp"
 #include "../includes/Server.hpp"
 #include "../includes/Utils.hpp"
-
-// Channel::Channel(void)
-// {
-// 	std::cout << "Were live baby";
-// }
 
 Channel::Channel(std::string name, t_cmode mode, Client &chanop) : _name(name), _mode(mode)
 {
