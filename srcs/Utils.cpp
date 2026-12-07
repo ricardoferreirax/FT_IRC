@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/06 17:01:42 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 21:18:55 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 07:20:02 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -70,14 +70,17 @@ int	validate_port(const std::string &port)
 
 std::string str_lower(std::string src)
 {
-	std::string lower(src);
-	size_t i = 0;
-	while(i < src.size())
+	std::string lower;
+	size_t 		i;
+
+	lower = src;
+	i = 0;
+	while (i < src.size())
 	{
-		lower[i] = std::tolower(src[i]);
+		lower[i] = std::tolower(static_cast<unsigned char>(src[i]));
 		i++;
 	}
-	return lower;
+	return (lower);
 }
 
 std::string irc_lower(std::string src)

@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/08 21:09:17 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 21:01:51 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 07:23:59 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -98,20 +98,20 @@ int Server::user_cmd(Client &client, const std::vector<std::string> &params)
 	return (0);
 }
 
-int Server::fast_cmd(Client &client, const std::vector<std::string> &params)
-{
-	std::string to_send;
-	(void)params;
+// int Server::fast_cmd(Client &client, const std::vector<std::string> &params)
+// {
+// 	std::string to_send;
+// 	(void)params;
 
-	client.set_auth(true);
-	client.set_nick(generateRandomString(3) + ".ff");
-	client.set_user(generateRandomString(3) + ".ff");
-	client.set_registered(true);
-	client.set_host_ip(generateRandomString(4) + ".fast");
-	// to_send += "You shall be named: " + client.get_nick() + "\n";
-	// to_send += "Your home kingdom shall be: " + client.get_host_ip() + "\n";
-	// to_send += "Thy user shall be sung as: " + client.get_user() + "\n";
-	// to_send += "Go forth, make haste, child of Mercury\r\n";
-	this->send_notice(client, to_send);
-	return (0);
-}
+// 	client.set_auth(true);
+// 	client.set_nick(generateRandomString(3) + ".ff");
+// 	client.set_user(generateRandomString(3) + ".ff");
+// 	client.set_registered(true);
+// 	client.set_host_ip(generateRandomString(4) + ".fast");
+// 	// to_send += "You shall be named: " + client.get_nick() + "\n";
+// 	// to_send += "Your home kingdom shall be: " + client.get_host_ip() + "\n";
+// 	// to_send += "Thy user shall be sung as: " + client.get_user() + "\n";
+// 	// to_send += "Go forth, make haste, child of Mercury\r\n";
+// 	this->send_notice(client, to_send);
+// 	return (0);
+// }

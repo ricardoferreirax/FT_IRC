@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/28 05:42:35 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 22:22:16 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 10:09:10 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,7 +16,7 @@
 #include "../includes/Utils.hpp"
 #include <arpa/inet.h>
 #include <cstring>
-#include <errno.h>
+#include <cerrno>
 #include <fcntl.h>
 #include <iostream>
 #include <netinet/in.h>
@@ -42,8 +42,7 @@ Server::Server(const std::string &port, const std::string &pass)
 		this->_date.erase(this->_date.size() - 1);
 	this->_opers["admin"] = "sudo";
 	this->_restart = false;
-	Bot bot("Miku", "bots/Miku.conf");
-	this->_bots.insert(std::make_pair(irc_lower("Miku"), bot));
+	// this->init_bots();
 }
 
 Server::~Server()
@@ -78,7 +77,7 @@ Bot *Server::findBot(const std::string &nick)
 
 bool Server::isBotNick(const std::string &nick) const
 {
-	return (this->_bots.count(str_lower(nick)) > 0);
+	return (this->_bots.count(irc_lower(nick)) > 0);
 }
 
 Bot *Server::findBot_byRequest(int fd)
@@ -93,6 +92,20 @@ Bot *Server::findBot_byRequest(int fd)
 	return (NULL);
 }
 
+void Server::init_bots(void)
+{
+	try
+	{
+		Bot bot("Miku", "bots/MikuSmaller.conf");
+
+		bot.set_epoll_fd(this->_epoll_fd);
+		this->_bots.insert(std::make_pair(irc_lower("Miku"), bot));
+	}
+	catch (const std::exception &e)
+	{
+		std::cerr << "IRC: bot failed: " << e.what() << std::endl;
+	}
+}
 
 void Server::notify_quit(Client &client, const std::string &reason)
 {
@@ -233,21 +246,15 @@ void Server::start_socket()
 // epoll_wait wait till at least one registered socket have events -> return nb of ready events
 void Server::monitor_epoll_events()
 {
-	std::map<std::string, Bot>::iterator botit;
-	epoll_event							 event;
-	epoll_event							 events[10];
-	int									 ready;
-	int									 i;
+	epoll_event event;
+	epoll_event events[10];
+	int 		ready;
+	int 		i;
 
 	this->_epoll_fd = epoll_create1(0);
 	if (this->_epoll_fd < 0)
 		throw std::runtime_error("IRC: epoll_create1() failed.");
-	botit = this->_bots.begin();
-	while (botit != this->_bots.end())
-	{
-		botit->second.set_epoll_fd(this->_epoll_fd);
-		botit++;
-	}
+	this->init_bots();
 	event.events = EPOLLIN;
 	event.data.fd = this->_listen_fd;
 	if (epoll_ctl(this->_epoll_fd, EPOLL_CTL_ADD, this->_listen_fd, &event) < 0)
@@ -261,14 +268,7 @@ void Server::monitor_epoll_events()
 			this->_epoll_fd = epoll_create1(0);
 			if (this->_epoll_fd < 0)
 				throw std::runtime_error("IRC: epoll_create1() failed.");
-			Bot bot("Miku", "bots/Miku.conf");
-			this->_bots.insert(std::make_pair(irc_lower("Miku"), bot));
-			botit = this->_bots.begin();
-			while (botit != this->_bots.end())
-			{
-				botit->second.set_epoll_fd(this->_epoll_fd);
-				botit++;
-			}
+			this->init_bots();
 			event.events = EPOLLIN;
 			event.data.fd = this->_listen_fd;
 			if (epoll_ctl(this->_epoll_fd, EPOLL_CTL_ADD, this->_listen_fd, &event) < 0)
@@ -319,7 +319,7 @@ int Server::handle_epoll_event(int fd, int events)
 	}
 	if (this->_clients.find(fd) == this->_clients.end())
 		return (SOCKET_ERROR);
-	if (events & (EPOLLERR | EPOLLHUP))
+	if (events & EPOLLERR)
 	{
 		this->close_connections(CLIENT_DISCONNECT, fd);
 		return (SOCKET_ERROR);
@@ -337,6 +337,11 @@ int Server::handle_epoll_event(int fd, int events)
 		return (SOCKET_SUCCESS);
 	if (this->_clients.find(fd) == this->_clients.end())
 		return (SOCKET_SUCCESS);
+	if ((events & EPOLLHUP) && (!(events & EPOLLIN) || this->_clients[fd].get_quit()))
+	{
+		this->close_connections(CLIENT_DISCONNECT, fd);
+		return (SOCKET_ERROR);
+	}
 	if (events & EPOLLOUT)
 	{
 		ret = this->handle_socket_data(fd, EPOLLOUT, CLIENT_SOCKET);
@@ -374,11 +379,20 @@ void Server::accept_client()
 		close(client_fd);
 		return ;
 	}
-	this->_clients[client_fd] = Client(client_fd);
-	this->_clients[client_fd].set_host_ip(inet_ntoa(client_addr.sin_addr));
-	std::cout << "\n\033[1;32m"
-				<< "+ CLIENT " << client_fd << " CONNECTED"
-				<< "\033[0m\n";
+	try
+	{
+		this->_clients[client_fd] = Client(client_fd);
+		this->_clients[client_fd].set_host_ip(inet_ntoa(client_addr.sin_addr));
+	}
+	catch (const std::exception &e)
+	{
+		epoll_ctl(this->_epoll_fd, EPOLL_CTL_DEL, client_fd, NULL);
+		close(client_fd);
+		this->_clients.erase(client_fd);
+		std::cerr << "IRC: Client initialization failed: " << e.what() << std::endl;
+		return ;
+	}
+	std::cout << "\n\033[1;32m" << "+ CLIENT " << client_fd << " CONNECTED" << "\033[0m\n";
 }
 
 void Server::execute_cmd(Client &client, const std::string &cmd, const std::vector<std::string> &params)
@@ -391,7 +405,7 @@ void Server::execute_cmd(Client &client, const std::string &cmd, const std::vect
 	cmds["PASS"] = &Server::pass_cmd;
 	cmds["NICK"] = &Server::nick_cmd;
 	cmds["USER"] = &Server::user_cmd;
-	cmds["FAST"] = &Server::fast_cmd;
+	// cmds["FAST"] = &Server::fast_cmd;
 	cmds["JOIN"] = &Server::join_cmd;
 	cmds["INVITE"] = &Server::invite_cmd;
 	cmds["TOPIC"] = &Server::topic_cmd;
@@ -418,7 +432,7 @@ void Server::execute_cmd(Client &client, const std::string &cmd, const std::vect
 		this->send_error(client, ERR_UNKNOWNCOMMAND, cmd);
 		return ;
 	}
-	if (!client.get_registered() && cmd != "PASS" && cmd != "NICK" && cmd != "USER" && cmd != "FAST" 
+	if (!client.get_registered() && cmd != "PASS" && cmd != "NICK" && cmd != "USER"
 		&& cmd != "HELP" && cmd != "PING" && cmd != "QUIT")
 	{
 		this->send_error(client, ERR_NOTREGISTERED, cmd);

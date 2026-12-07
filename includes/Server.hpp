@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/09/27 23:58:32 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/06 21:52:57 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 07:23:03 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -153,7 +153,7 @@ class	Server
 		int 	pass_cmd(Client &client, const std::vector<std::string> &params);
 		int 	nick_cmd(Client &client, const std::vector<std::string> &params);
 		int 	user_cmd(Client &client, const std::vector<std::string> &params);
-		int 	fast_cmd(Client &client, const std::vector<std::string> &params);
+		// int 	fast_cmd(Client &client, const std::vector<std::string> &params);
 		int 	oper_cmd(Client &client, const std::vector<std::string> &params);
 		int 	kill_cmd(Client &client, const std::vector<std::string> &params);
 		int 	ping_cmd(Client &client, const std::vector<std::string> &params);
@@ -190,6 +190,8 @@ class	Server
 		Bot 	*findBot(const std::string &nick);
 		bool 	 help_topics(Client &client, const std::string &cmd);
 		bool 	 execute_mode(Client &client, std::string chan_name, t_modecmd flag);
+
+		void 	 init_bots(void);
 
 	public:
 		Server(const std::string &port, const std::string &pass);

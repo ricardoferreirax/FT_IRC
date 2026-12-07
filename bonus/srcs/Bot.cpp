@@ -6,7 +6,7 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/16 13:13:28 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/12/07 00:33:40 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 09:53:25 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -20,7 +20,6 @@ Bot::Bot(std::string name, std::string persona_path) : _epoll_fd(-1), _name(name
 	std::ostringstream buffer;
 	size_t 			   i;
 	
-	// mkdir(".logs", 0755);
 	std::ifstream master_file(BOT_MASTER_FILE);
 	if (!master_file.is_open())
 	throw std::runtime_error("Could not open master file: " + std::string(BOT_MASTER_FILE));
@@ -126,7 +125,7 @@ std::string Bot::create_request(Client &client, const std::string &channel, cons
 		memory = this->_user_memory[client.get_client_fd()];
 	else
 		memory = this->_chan_memory[irc_lower(channel)];
-	content = "{\"model\":\"qwen3:latest\",";
+	content = "{\"model\":\"qwen:latest\",";
 	content += "\"messages\":[";
 	content += "{\"role\":\"system\",\"content\":\"";
 	content += convert_json(this->_personality, JSON_ESCAPE);
@@ -140,10 +139,12 @@ std::string Bot::create_request(Client &client, const std::string &channel, cons
 		content += "," + memory;
 	content += ",{\"role\":\"user\",\"content\":\"";
 	content += convert_json(client.get_nick() + ": " + question, JSON_ESCAPE) + "\"}],";
-	content += "\"stream\":false,\"think\":false,"
-	"\"keep_alive\":\"10m\","
-	"\"options\":{\"num_predict\":512,"
-	"\"num_ctx\":8192,\"temperature\":0.3}}";
+	content += "\"stream\":false,"
+    "\"keep_alive\":\"10m\","
+    "\"options\":{\"num_predict\":512,"
+    "\"num_ctx\":4096,"
+    "\"temperature\":0.7,"
+    "\"repeat_penalty\":1.2}}";
 	request = "POST /api/chat HTTP/1.1\r\n";
 	request += "Host: 127.0.0.1:11434\r\n";
 	request += "Content-Type: application/json\r\n";
