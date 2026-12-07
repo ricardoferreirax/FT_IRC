@@ -47,6 +47,8 @@ DBG_OBJS = $(SRCS:%.cpp=$(DBG_DIR)/%.o)
 DEPS = $(OBJS:.o=.d)
 DBG_DEPS = $(DBG_OBJS:.o=.d)
 
+LOG_DIR = .logs
+
 RESET = \033[0m
 GREEN = \033[0;32m
 RED = \033[0;31m
@@ -57,6 +59,7 @@ all: $(NAME)
 
 $(NAME): $(OBJS)
 	$(CXX) $(CXXFLAGS) $(CXXAFLAGS) $(OBJS) -o $(NAME)
+	mkdir -p $(LOG_DIR)
 	@echo -e "$(GREEN)$(NAME) compiled!$(RESET)"
 
 $(OBJ_DIR)/%.o: %.cpp
@@ -73,6 +76,7 @@ $(DBG_DIR)/%.o: %.cpp
 
 clean:
 	rm -rf $(OBJ_DIR) $(DBG_DIR)
+	rm -rf $(LOG_DIR)
 	@echo -e "$(YELLOW)Object files removed!$(RESET)"
 
 fclean: clean
