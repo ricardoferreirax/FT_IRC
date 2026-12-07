@@ -6,12 +6,14 @@
 /*   By: rmedeiro <rmedeiro@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/24 22:40:12 by rmedeiro          #+#    #+#             */
-/*   Updated: 2026/10/24 22:59:35 by rmedeiro         ###   ########.fr       */
+/*   Updated: 2026/12/07 00:28:50 by rmedeiro         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "../includes/BotUtils.hpp"
 #include "../includes/Bot.hpp"
+#include "../../includes/Client.hpp"
+#include "../../includes/Server.hpp"
 #include "../../includes/Utils.hpp"
 
 std::string nb_to_str(size_t nb)
@@ -86,4 +88,33 @@ std::string convert_json(const std::string &text, e_json type)
 		}
 	}
 	return (res);
+}
+
+bool	is_irc_cmd(const std::string &cmd)
+{
+	std::vector<std::string> cmds;
+	size_t 					 i;
+
+	cmds.push_back("JOIN");
+	cmds.push_back("INVITE");
+	cmds.push_back("TOPIC");
+	cmds.push_back("MODE");
+	cmds.push_back("PART");
+	cmds.push_back("KICK");
+	cmds.push_back("PRIVMSG");
+	cmds.push_back("WHO");
+	cmds.push_back("WHOIS");
+	cmds.push_back("HELP");
+	cmds.push_back("NAMES");
+	cmds.push_back("AWAY");
+	cmds.push_back("PING");
+	cmds.push_back("BOTLIST");
+	i = 0;
+	while (i < cmds.size())
+	{
+		if (cmd == cmds[i])
+			return (true);
+		i++;
+	}
+	return (false);
 }
